@@ -11,7 +11,7 @@ Test spawning in the lobby, both map boards, the first three waves, enemy attack
 ## Recover an older game version
 
 1. Keep a separate copy of the current Studio place first.
-2. Choose the desired Git commit and recover its `places/BrainrotRush.rbxlx` into a separate folder.
+2. Choose the desired Git commit and recover its `places/BrainrotRush.rbxl` into a separate folder.
 3. Open that file in Studio and inspect it before replacing or publishing the shared game.
 4. For a small script regression, compare the extracted scripts and copy back only the intended change.
 
