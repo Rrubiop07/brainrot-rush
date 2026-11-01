@@ -1,0 +1,14 @@
+.DS_Store
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxl.autosave
+*.rbxlx.autosave
+__pycache__/
+.venv/
+.env
+.env.*
+!.env.example
+credentials*
+tokens*
+.scripts-export-staging/
+
