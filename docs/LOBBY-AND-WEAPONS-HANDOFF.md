@@ -31,4 +31,4 @@ A separate collision query confirmed the gate approach is clear. Temporary verif
 
 WeaponService now grants the lobby practice pistol only inside StationLobby.13_WoodlandRange.PracticeZone. The server checks position every 0.2 seconds, removes the practice gun on exit, and rejects practice fire/reload outside the zone. A 1.5 stud exit margin prevents flicker at the boundary; entering requires being inside the zone. Match weapons remain owned by the existing match flow.
 
-The boundary playtest passed outside/no gun, entry/grant, moving inside/same tool, exit/removal, re-entry/grant, and match transition/removal while preserving an unrelated match tool. Temporary checks were removed before export.
+The boundary playtest passed outside/no gun, entry/grant, moving inside/same tool, exit/removal, re-entry/grant, and match transition/removal while preserving an unrelated match tool. Temporary checks were removed before saving to Roblox. The full .rbxl snapshot predates this boundary change because the Studio export dialog remained disabled; the current WeaponService.lua source snapshot contains the change.
