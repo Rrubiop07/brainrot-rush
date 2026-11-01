@@ -26,3 +26,9 @@ A focused Studio playtest passed:
 - The HUD has one gun slot, no large title banner, and displays current Humanoid health.
 
 A separate collision query confirmed the gate approach is clear. Temporary verification scripts were removed before the place export. The final snapshot includes the post-build target lanterns and cleared gate walkway.
+
+## Courtyard gun boundary
+
+WeaponService now grants the lobby practice pistol only inside StationLobby.13_WoodlandRange.PracticeZone. The server checks position every 0.2 seconds, removes the practice gun on exit, and rejects practice fire/reload outside the zone. A 1.5 stud exit margin prevents flicker at the boundary; entering requires being inside the zone. Match weapons remain owned by the existing match flow.
+
+The boundary playtest passed outside/no gun, entry/grant, moving inside/same tool, exit/removal, re-entry/grant, and match transition/removal while preserving an unrelated match tool. Temporary checks were removed before export.

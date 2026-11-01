@@ -7,6 +7,7 @@ These are reviewable copies of selected scripts from the saved place, not an aut
 | MatchHUD.lua | StarterPlayer.StarterPlayerScripts.MatchHUD (LocalScript) |
 | LoadoutService.lua | ServerScriptService.LoadoutService (ModuleScript) |
 | PlayerProgression.lua | ServerScriptService.PlayerProgression (Script) |
+| WeaponService.lua | ServerScriptService.Server.Services.WeaponService (ModuleScript) |
 | RangeTargetDisplay.lua | ServerScriptService.RangeTargetDisplay (Script) |
 | LobbyWoodlandExpansionBuilder.lua | ServerStorage.LobbyWoodlandExpansionBuilder (ModuleScript) |
 
