@@ -4,6 +4,8 @@ These are reviewable copies of selected scripts from the saved place, not an aut
 
 | File | Studio location |
 | --- | --- |
+| CombatHud.lua | StarterPlayer.StarterPlayerScripts.Client.Controllers.CombatHud (ModuleScript) |
+| MapAtmosphere.lua | StarterPlayer.StarterPlayerScripts.MapAtmosphere (LocalScript) |
 | MatchHUD.lua | StarterPlayer.StarterPlayerScripts.MatchHUD (LocalScript) |
 | LoadoutService.lua | ServerScriptService.LoadoutService (ModuleScript) |
 | PlayerProgression.lua | ServerScriptService.PlayerProgression (Script) |

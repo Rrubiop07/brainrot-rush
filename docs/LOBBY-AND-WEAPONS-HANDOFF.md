@@ -32,3 +32,11 @@ A separate collision query confirmed the gate approach is clear. Temporary verif
 WeaponService now grants the lobby practice pistol only inside StationLobby.13_WoodlandRange.PracticeZone. The server checks position every 0.2 seconds, removes the practice gun on exit, and rejects practice fire/reload outside the zone. A 1.5 stud exit margin prevents flicker at the boundary; entering requires being inside the zone. Match weapons remain owned by the existing match flow.
 
 The boundary playtest passed outside/no gun, entry/grant, moving inside/same tool, exit/removal, re-entry/grant, and match transition/removal while preserving an unrelated match tool. Temporary checks were removed before saving to Roblox. The full .rbxl snapshot predates this boundary change because the Studio export dialog remained disabled; the current WeaponService.lua source snapshot contains the change.
+
+## Daytime lobby and HUD refresh
+
+Lobby lighting now uses 14:12 afternoon sun, neutral ambient light, and light blue atmospheric haze. The existing MapAtmosphere controller still switches to the unchanged Village profile during matches. The artificial lobby moon backdrop is hidden. Attribute presets are captured in lobby-arena-lighting.json; these model attributes are saved in Roblox.
+
+MatchHUD now anchors health, XP, and ammo to the screen edges instead of centering them inside a fixed aspect-ratio canvas. Navigation has larger labels and geometric icons, and open menus have a dimmed backdrop. One selected match gun remains in the hotbar, and the large title banner remains removed. Shared weapon ammo comes from the existing AmmoSync remote. CombatHud retains crosshair, hit markers, and touch controls; only its duplicate ammo chip is suppressed while UnifiedHUD is active.
+
+The focused Studio check passed HUD startup, navigation icons, live health, edge anchoring, title removal, lobby daylight, and switching back to the arena night preset. Temporary check scripts were removed before Save to Roblox. This source backup is current; the binary place backup remains the older snapshot noted above.

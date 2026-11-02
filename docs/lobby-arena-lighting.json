@@ -1,0 +1,92 @@
+{
+  "VillageShadowSoftness": 0.7,
+  "LobbyDepartureImage": "rbxassetid://126870554090746",
+  "LobbyAtmosphereDecay": {
+    "b": 0.6509804129600525,
+    "type": "Color3",
+    "g": 0.5921568870544434,
+    "r": 0.5176470875740051
+  },
+  "LobbyExposureCompensation": 0.05,
+  "VillageAtmosphereGlare": 0,
+  "VillageAtmosphereColor": {
+    "b": 0.5333333611488342,
+    "type": "Color3",
+    "g": 0.4274509847164154,
+    "r": 0.35686275362968445
+  },
+  "VillageAtmosphereHaze": 2.7,
+  "LobbyAtmosphereDensity": 0.18,
+  "VillageBloomIntensity": 0.08,
+  "LobbyFogColor": {
+    "b": 0.9058823585510254,
+    "type": "Color3",
+    "g": 0.8352941274642944,
+    "r": 0.7529411911964417
+  },
+  "LobbyMapImage": "rbxassetid://135688019672902",
+  "VillageOutdoorAmbient": {
+    "b": 0.3843137323856354,
+    "type": "Color3",
+    "g": 0.2862745225429535,
+    "r": 0.23529411852359772
+  },
+  "VillageAmbient": {
+    "b": 0.3529411852359772,
+    "type": "Color3",
+    "g": 0.2549019753932953,
+    "r": 0.21568627655506134
+  },
+  "LobbyClockTime": 14.2,
+  "LobbyBloomIntensity": 0.08,
+  "LobbyBrightness": 2.2,
+  "LobbyBloomThreshold": 2.5,
+  "VillageBrightness": 1.25,
+  "VillageFogStart": 45,
+  "VillageClockTime": 1.5,
+  "VillageExposureCompensation": -0.32,
+  "VillageAtmosphereDecay": {
+    "b": 0.2862745225429535,
+    "type": "Color3",
+    "g": 0.20000000298023224,
+    "r": 0.1568627506494522
+  },
+  "LobbyEnvironmentSpecularScale": 0.3,
+  "VillageEnvironmentSpecularScale": 0,
+  "VillageBloomThreshold": 1.4,
+  "VillageFogEnd": 350,
+  "LobbyAtmosphereGlare": 0.05,
+  "LobbyAtmosphereColor": {
+    "b": 0.9176470637321472,
+    "type": "Color3",
+    "g": 0.8470588326454163,
+    "r": 0.7686274647712708
+  },
+  "LobbyAtmosphereHaze": 0.6,
+  "LobbyFogEnd": 1600,
+  "LobbyOutdoorAmbient": {
+    "b": 0.6431372761726379,
+    "type": "Color3",
+    "g": 0.6000000238418579,
+    "r": 0.5686274766921997
+  },
+  "VillageAtmosphereDensity": 0.52,
+  "VillageFogColor": {
+    "b": 0.3490196168422699,
+    "type": "Color3",
+    "g": 0.2549019753932953,
+    "r": 0.20000000298023224
+  },
+  "VillageAtmosphereOffset": 0,
+  "VillageEnvironmentDiffuseScale": 0.5,
+  "LobbyAtmosphereOffset": 0.15,
+  "LobbyEnvironmentDiffuseScale": 0.7,
+  "LobbyShadowSoftness": 0.35,
+  "LobbyAmbient": {
+    "b": 0.5215686559677124,
+    "type": "Color3",
+    "g": 0.47058823704719543,
+    "r": 0.43921568989753723
+  },
+  "LobbyFogStart": 260
+}
