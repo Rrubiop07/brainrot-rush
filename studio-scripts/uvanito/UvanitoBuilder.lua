@@ -51,7 +51,7 @@ function Builder.Build()
  -- Block-built sheep face and muzzle match Camello; rounded eyes keep expression.
  local head=part("Head",Vector3.new(1.35,2.12,1.25),CFrame.new(0,5.05,-2.05),cream)
  motor("Neck",torso,head,CFrame.new(0,4.65,-1.65))
- weld(head,part("Muzzle",Vector3.new(.95,.73,.94),CFrame.new(0,4.29,-2.48),Color3.fromRGB(214,201,167)))
+ weld(head,part("Muzzle",Vector3.new(1.05,.73,1.30),CFrame.new(0,4.29,-2.66),Color3.fromRGB(214,201,167)))
  for _,side in ipairs({-1,1}) do
   local ear=part("Ear",Vector3.new(1.23,.35,.57),CFrame.new(side*1.02,5.56,-1.97)*CFrame.Angles(0,0,side*.18),cream)
   weld(head,ear)
@@ -61,9 +61,9 @@ function Builder.Build()
   weld(head,part("Eye",Vector3.new(.33,.32,.15),eyeCF*CFrame.new(0,0,-.07),Color3.fromRGB(244,231,190),Enum.PartType.Ball))
   weld(head,part("Pupil",Vector3.new(.22,.13,.055),eyeCF*CFrame.new(0,0,-.151),Color3.fromRGB(24,20,29),Enum.PartType.Ball))
   weld(head,ball("EyeHighlight",Vector3.new(.065,.065,.045),(eyeCF*CFrame.new(-.045,.065,-.18)).Position,Color3.new(1,1,1)))
-  weld(head,part("Nostril",Vector3.new(.16,.2,.08),CFrame.new(side*.23,4.36,-2.96)*CFrame.Angles(0,0,side*-.25),Color3.fromRGB(54,45,47),Enum.PartType.Ball))
+  weld(head,part("Nostril",Vector3.new(.16,.2,.08),CFrame.new(side*.23,4.36,-3.32)*CFrame.Angles(0,0,side*-.25),Color3.fromRGB(54,45,47),Enum.PartType.Ball))
  end
- weld(head,part("Mouth",Vector3.new(.38,.045,.035),CFrame.new(0,4.07,-2.97),Color3.fromRGB(96,75,73)))
+ weld(head,part("Mouth",Vector3.new(.38,.045,.035),CFrame.new(0,4.07,-3.33),Color3.fromRGB(96,75,73)))
  for row=0,2 do for col=-1,1 do
   local p=Vector3.new(col*.53+(row%2)*.10,6.02+row*.25,-2.1+row*.35)
   weld(head,ball("CrownGrape",Vector3.new(.65,.65,.65),p,grapes[(col+row+6)%#grapes+1]))
