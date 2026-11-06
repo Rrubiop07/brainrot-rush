@@ -103,12 +103,7 @@ function Behavior.Bind(enemy,participants,wave)
  local function onDeath()
   if deadHandled then return end;deadHandled=true
   cleanup(); setState("Dead"); gui.Enabled=false
-  -- Leave a short defeated pose; active wave accounting is owned by EnemyService.
-  local corpses=workspace:FindFirstChild("EnemyCorpses") or Instance.new("Folder",workspace);corpses.Name="EnemyCorpses";enemy.Parent=corpses
-  task.delay(3,function()
-   if enemy.Parent then for _,p in ipairs(enemy:GetDescendants()) do if p:IsA("BasePart") then TweenService:Create(p,TweenInfo.new(.65),{Transparency=1}):Play() end end end
-  end)
-  Debris:AddItem(enemy,3.8)
+  require(script.Parent:WaitForChild("UvanitoDeath")).Ragdoll(enemy,direction)
  end
  deadConnection=h.Died:Connect(onDeath)
  healthConnection=h.HealthChanged:Connect(function() updateHealth();if h.Health<=0 then onDeath() end end)

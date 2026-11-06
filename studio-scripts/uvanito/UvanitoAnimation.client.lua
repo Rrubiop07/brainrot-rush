@@ -19,10 +19,18 @@ end
 Tags:GetInstanceAddedSignal("UvanitoAnimated"):Connect(function(model) task.defer(attach,model) end)
 workspace.DescendantAdded:Connect(function(inst) if inst:IsA("Model") and Tags:HasTag(inst,"UvanitoAnimated") then task.defer(attach,inst) end end)
 for _,model in ipairs(Tags:GetTagged("UvanitoAnimated")) do attach(model) end
-Tags:GetInstanceRemovedSignal("UvanitoAnimated"):Connect(function(model) rigs[model]=nil end)
+Tags:GetInstanceRemovedSignal("UvanitoAnimated"):Connect(function(model)
+ local c=rigs[model]
+ if c then for _,m in c.joints:GetChildren() do if m:IsA("Motor6D") then m.Transform=CFrame.identity end end end
+ rigs[model]=nil
+end)
 RunService.PreSimulation:Connect(function(dt)
  for model,c in pairs(rigs) do
   if not model:IsDescendantOf(workspace) or not c.root.Parent then rigs[model]=nil;continue end
+  if model:GetAttribute("Ragdolled") then
+   for _,motor in c.joints:GetChildren() do if motor:IsA("Motor6D") then motor.Transform=CFrame.identity end end
+   rigs[model]=nil;continue
+  end
   local j=c.joints;local state=model:GetAttribute("UvanitoState") or "Idle"
   local age=math.max(0,workspace:GetServerTimeNow()-(model:GetAttribute("StateStartedAt") or 0))
   local moving=state=="Charging" or state=="Seeking" and (model:GetAttribute("MotionSpeed") or 0)>0

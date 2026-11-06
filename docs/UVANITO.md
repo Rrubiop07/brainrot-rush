@@ -47,3 +47,9 @@ The November 4 face revision was visually checked in Studio; the neck joint and 
 Backups inside ServerStorage: `BeforeUvanitoNov3` and `BeforeUvanitoBlockFace`.
 
 The repository's `places/BrainrotRush.rbxl` remains the older November 1 binary. These source snapshots and the builder capture Uvanito; the complete current place is saved to Roblox. Do not overwrite current Studio scripts blindly from older snapshots.
+
+
+## November 6 death update
+Uvanito now has a short forward collapse followed by a constrained physics ragdoll, X eyes, and a hanging pink tongue. Six invisible collision proxies keep the body, head, and legs on the floor. The corpse leaves ActiveEnemies immediately so clearing the last enemy cannot delete the collapse mid-animation. Client poses stop on death; corpse fades after seven seconds, matching Camello. Studio verified physical joints, face details, floor contact, forward tipping, and kill credit.
+
+PlayerProgression now pins owner rrubiop07 (72856054) to the current level cap of 1000 on profile load and progression updates. Published servers use ProfileStore; Studio retains temporary mock profiles. Live rejoin persistence was reviewed in source, not tested against production saves.
