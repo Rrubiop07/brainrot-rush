@@ -53,3 +53,9 @@ The repository's `places/BrainrotRush.rbxl` remains the older November 1 binary.
 Uvanito now has a short forward collapse followed by a constrained physics ragdoll, X eyes, and a hanging pink tongue. Six invisible collision proxies keep the body, head, and legs on the floor. The corpse leaves ActiveEnemies immediately so clearing the last enemy cannot delete the collapse mid-animation. Client poses stop on death; corpse fades after seven seconds, matching Camello. Studio verified physical joints, face details, floor contact, forward tipping, and kill credit.
 
 PlayerProgression now pins owner rrubiop07 (72856054) to the current level cap of 1000 on profile load and progression updates. Published servers use ProfileStore; Studio retains temporary mock profiles. Live rejoin persistence was reviewed in source, not tested against production saves.
+
+## November 7 grape coat update
+
+`studio-scripts/uvanito/UvanitoCoat.lua` maps to ServerStorage.UvanitoCoat (ModuleScript). UvanitoBuilder now calls its Apply function. Fifteen grapes fill the upper body, eighteen cover the back/sides of the head, and nine form a crown hanging over the forehead while keeping both eyes visible. All added grapes are massless, non-colliding parts welded to the existing body or head, preserving the animated rig and ragdoll.
+
+Applied to the enemy template and Workspace.UvanitoPreview and visually checked in Studio. FilledGrapeCoat and GrapeForelock attributes prevent repeated application from duplicating the details. Current complete place saved to Roblox; the older repository binary is unchanged.

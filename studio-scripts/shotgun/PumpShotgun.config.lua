@@ -1,0 +1,1 @@
+return table.freeze({DisplayName="Pump Shotgun",UnlockLevel=10,Damage=8,Pellets=8,SpreadDegrees=6,FireRate=1,MagazineSize=6,ReloadTime=2.8,Range=100,FalloffStart=25,MinDamageMultiplier=.25,Automatic=false})

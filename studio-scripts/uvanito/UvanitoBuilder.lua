@@ -88,6 +88,7 @@ function Builder.Build()
  model:SetAttribute("WalkSpeed",9); model:SetAttribute("Behavior","UvanitoCharge"); model:SetAttribute("UvanitoState","Idle")
  model:SetAttribute("StateStartedAt",0); model:SetAttribute("FirstWave",4)
  game:GetService("CollectionService"):AddTag(model,"UvanitoAnimated")
+ require(script.Parent:WaitForChild("UvanitoCoat")).Apply(model)
  return model
 end
 return Builder

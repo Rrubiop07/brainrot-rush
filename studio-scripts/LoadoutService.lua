@@ -2,7 +2,7 @@ local Players=game:GetService("Players")
 local SS=game:GetService("ServerStorage")
 local RS=game:GetService("ReplicatedStorage")
 local Loadout={}
-local required={StarterSMG=1,CompactUzi=5}
+local required={StarterSMG=1,CompactUzi=5,PumpShotgun=10}
 local banks=SS:FindFirstChild("PlayerWeaponBanks") or Instance.new("Folder")
 banks.Name="PlayerWeaponBanks"; banks.Parent=SS
 function Loadout.Grant(player,equip)

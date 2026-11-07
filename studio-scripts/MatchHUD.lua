@@ -13,7 +13,7 @@ local status=RS:WaitForChild("MatchStatus")
 local selectWeapon=RS:WaitForChild("SelectWeapon")
 local previews=RS:WaitForChild("WeaponPreviews")
 local configurations=RS:WaitForChild("WeaponConfigs")
-local ids={"StarterSMG","CompactUzi"}
+local ids={"StarterSMG","CompactUzi","PumpShotgun"}
 local configs={}
 for _,id in ids do configs[id]=require(configurations:WaitForChild(id)) end
 local gui=Instance.new("ScreenGui"); gui.Name="BrainrotRushHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=10; gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling; gui.ScreenInsets=Enum.ScreenInsets.DeviceSafeInsets; gui.Parent=player:WaitForChild("PlayerGui")
@@ -38,7 +38,11 @@ local function gunPreview(parent,id,x,y,w,h)
  local viewport=Instance.new("ViewportFrame"); viewport.Name=id.."Preview"; viewport.Position=UDim2.fromOffset(x,y); viewport.Size=UDim2.fromOffset(w,h); viewport.BackgroundTransparency=1; viewport.Ambient=Color3.fromRGB(200,204,211); viewport.LightColor=Color3.new(1,1,1); viewport.LightDirection=Vector3.new(-1,-1,-2); viewport.Parent=parent
  local world=Instance.new("WorldModel"); world.Parent=viewport
  local model=previews:WaitForChild(id):Clone(); model.Parent=world
- local cf,size=model:GetBoundingBox(); local camera=Instance.new("Camera"); camera.FieldOfView=32; camera.CFrame=CFrame.lookAt(cf.Position+Vector3.new(size.Magnitude*.82,size.Magnitude*.18,size.Magnitude*.23),cf.Position); camera.Parent=viewport; viewport.CurrentCamera=camera
+ local cf,size=model:GetBoundingBox(); local camera=Instance.new("Camera"); camera.FieldOfView=32; local view=CFrame.lookAt(cf.Position+Vector3.new(1,.22,.28),cf.Position)
+ local function extent(axis) return (math.abs(axis:Dot(cf.RightVector))*size.X+math.abs(axis:Dot(cf.UpVector))*size.Y+math.abs(axis:Dot(cf.LookVector))*size.Z)*.5 end
+ local tangent=math.tan(math.rad(camera.FieldOfView*.5))
+ local distance=(math.max(extent(view.RightVector)/(tangent*w/h),extent(view.UpVector)/tangent)+extent(view.LookVector))*1.12
+ camera.CFrame=CFrame.lookAt(cf.Position-view.LookVector*distance,cf.Position); camera.Parent=viewport; viewport.CurrentCamera=camera
  return viewport
 end
  local location=text(root,"Location","L O B B Y",480,54,320,24,19)
@@ -64,7 +68,7 @@ local hotbar={}
 for index,id in {"StarterSMG"} do
  local card=button(root,id.."Slot","",560,628,160,86,Color3.fromRGB(24,28,31),function() selectWeapon:FireServer(player:GetAttribute("SelectedWeapon") or "StarterSMG") end)
  text(card,"Number",tostring(index),7,2,19,21,16)
- gunPreview(card,id,29,8,119,48); gunPreview(card,"CompactUzi",29,8,119,48)
+ gunPreview(card,id,29,8,119,48); gunPreview(card,"CompactUzi",29,8,119,48); gunPreview(card,"PumpShotgun",29,8,119,48)
  local name=text(card,"WeaponName",index==1 and "STARTER SMG" or "UZI • LV. 5",5,61,150,20,14)
  hotbar[id]={button=card,label=name,outline=card:FindFirstChildOfClass("UIStroke")}
 end
@@ -115,11 +119,11 @@ local mapImage=Instance.new("ImageLabel"); mapImage.Name="MapArtwork"; mapImage.
 local mapTitle=text(pages.MAP,"MapName","SELECTING MAP",8,286,606,36,20)
 local equipmentCards={}
 for i,id in ids do
- local config=configs[id]; local card=box(pages.WEAPONS,id,5+(i-1)*309,2,301,320,Color3.fromRGB(26,31,34))
- text(card,"Name",config.DisplayName,8,7,285,28,21)
- gunPreview(card,id,26,38,249,145)
- text(card,"Stats",string.format("%d DAMAGE   •   %d ROUNDS\n%d SHOTS / SEC",config.Damage,config.MagazineSize,config.FireRate),15,190,271,47,15)
- local b=button(card,"Select","SELECT",26,254,249,44,Color3.fromRGB(42,121,47),function() selectWeapon:FireServer(id) end)
+ local config=configs[id]; local card=box(pages.WEAPONS,id,5+(i-1)*206,2,200,320,Color3.fromRGB(26,31,34))
+ text(card,"Name",config.DisplayName,8,7,184,28,18)
+ gunPreview(card,id,10,38,180,145)
+ text(card,"Stats",(config.Pellets and string.format("%d × %d PELLETS\n%d SHELLS • PUMP ACTION",config.Damage,config.Pellets,config.MagazineSize) or string.format("%d DAMAGE • %d ROUNDS\n%d SHOTS / SEC",config.Damage,config.MagazineSize,config.FireRate)),10,190,180,47,14)
+ local b=button(card,"Select","SELECT",10,254,180,44,Color3.fromRGB(42,121,47),function() selectWeapon:FireServer(id) end)
  equipmentCards[id]=b
 end
 local progressText=text(pages.PROGRESS,"Details","",24,8,574,210,25)
@@ -205,10 +209,10 @@ RunService.Heartbeat:Connect(function(dt)
   equipmentCards[id].BackgroundColor3=unlocked and Color3.fromRGB(42,121,47) or Color3.fromRGB(69,63,47)
  end
  progressText.Text=string.format("LEVEL %d\n\n%d / %d XP\n\n%d BRAINROTS DEFEATED",level,xp,required,kills)
- unlockText.Text=level<5 and "NEXT UNLOCK: COMPACT UZI AT LEVEL 5" or "COMPACT UZI UNLOCKED"
+ unlockText.Text=level<5 and "NEXT UNLOCK: COMPACT UZI AT LEVEL 5" or level<10 and "NEXT UNLOCK: PUMP SHOTGUN AT LEVEL 10" or "UZI + PUMP SHOTGUN UNLOCKED"
  local pointer=workspace:FindFirstChild("ArenaFloor") and workspace.ArenaFloor:FindFirstChild("MapModel"); local map=pointer and pointer.Value
  mapTitle.Text=map and (map:GetAttribute("MapName") or map.Name) or "SELECTING MAP"; mapImage.Image=map and (map:GetAttribute("LobbyMapImage") or "") or ""
- if level>lastLevel then toastText.Text=level>=5 and lastLevel<5 and "LEVEL 5 • COMPACT UZI UNLOCKED" or "LEVEL UP • "..level; toastUntil=os.clock()+4 end
+ if level>lastLevel then toastText.Text=level>=10 and lastLevel<10 and "LEVEL 10 • PUMP SHOTGUN UNLOCKED" or level>=5 and lastLevel<5 and "LEVEL 5 • COMPACT UZI UNLOCKED" or "LEVEL UP • "..level; toastUntil=os.clock()+4 end
  lastLevel=level; toast.Visible=os.clock()<toastUntil
  for sound in sounds do if not sound.Parent then sounds[sound]=nil; originalVolumes[sound]=nil else local enabled=sound.Name=="NightInsects" and ambienceOn or sound.Name~="NightInsects" and effectsOn; sound.Volume=enabled and originalVolumes[sound] or 0 end end
 end)
