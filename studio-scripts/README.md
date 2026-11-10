@@ -18,3 +18,29 @@ The builder records the initial construction pass. Final lantern placement and g
 The `uvanito/` snapshots add the grape sheep enemy and active wave integration. See [Uvanito handoff](../docs/UVANITO.md) for destinations, tuning, tests, and the binary backup limitation.
 
 The `shotgun/` snapshots add the level-10 Pump Shotgun to the active match loadout. See [shotgun handoff](shotgun/README.md) for destinations, tuning, and validation.
+
+## Added by Claude (Nov 2026)
+
+All files below are copies of the current Studio versions. Scripts Claude only reformatted start with `-- Formatted by Claude (Nov 2026): layout only, no behavior changes.` (one statement per line, tab indents; checked token-for-token against the originals). Real changes are marked with `-- Claude:` comments.
+
+The `spawn-effects/` snapshots are the Frigo sand-tornado and Uvanito bush spawn entrances. See [spawn effects handoff](../docs/SPAWN-EFFECTS.md).
+
+The `testing/` snapshots are the Studio-only **Test Brainrots** menu. See [testing/README.md](testing/README.md).
+
+| File | Studio location |
+| --- | --- |
+| spawn-effects/EnemySpawnPresentation.lua | ServerScriptService.EnemySpawnPresentation (ModuleScript) |
+| spawn-effects/EnemySpawnEffects.client.lua | StarterPlayer.StarterPlayerScripts.EnemySpawnEffects (LocalScript) |
+| testing/StudioBrainrotTest.server.lua | ServerScriptService.StudioBrainrotTest (Script) |
+| testing/StudioBrainrotTest.client.lua | StarterPlayer.StarterPlayerScripts.StudioBrainrotTest (LocalScript) |
+| frigo/FrigoDeathService.lua | ServerScriptService.FrigoDeathService (ModuleScript) |
+| frigo/FrigoMovementAnimation.client.lua | StarterPlayer.StarterPlayerScripts.FrigoMovementAnimation (LocalScript) |
+| lirili/LiriliBehavior.lua | ServerScriptService.LiriliBehavior (ModuleScript) |
+| lirili/LiriliDeath.lua | ServerScriptService.LiriliDeath (ModuleScript) |
+| lirili/LiriliImpact.lua | ServerScriptService.LiriliImpact (ModuleScript) |
+| lirili/LiriliTemporaryQA.server.lua | ServerScriptService.LiriliTemporaryQA (Script, disabled) |
+| lirili/LiriliAnimation.client.lua | StarterPlayer.StarterPlayerScripts.LiriliAnimation (LocalScript) |
+| lirili/LiriliImpactEffects.client.lua | StarterPlayer.StarterPlayerScripts.LiriliImpactEffects (LocalScript) |
+| lirili/LiriliBuilder.lua | ServerStorage.LiriliBuilder (ModuleScript) |
+
+The `uvanito/` RoundManager, EnemyService, BrainrotWaveConfig, UvanitoBehavior, UvanitoAnimation and UvanitoDeath snapshots were also updated to the current, formatted Studio versions.
