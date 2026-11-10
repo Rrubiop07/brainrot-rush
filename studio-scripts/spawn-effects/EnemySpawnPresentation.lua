@@ -1,0 +1,138 @@
+-- Spawn effects added/edited by Claude (Nov 2026): formatted, plus the fixes marked "Claude:" below.
+-- Spawn entrances for Frigo Camello (sand tornado) and Uvanito Pecorarito (bush).
+-- Prepare runs BEFORE the enemy is parented, so clients never receive the rig visible at its spawn point.
+-- The server only hides/freezes the rig and stamps timing attributes; EnemySpawnEffects draws the effects
+-- on each client from those attributes so every viewer sees the same entrance.
+local Tags = game:GetService("CollectionService")
+
+local Presentation = {}
+
+-- Seconds between Prepare and the entrance starting, so the clone can reach clients first.
+local LEAD_IN = 0.12
+
+-- enemy -> record of everything we changed, so it can be restored exactly.
+local pending = setmetatable({}, { __mode = "k" })
+
+function Presentation.Prepare(enemy)
+	local kind = enemy.Name == "FrigoCamello" and "Sand"
+		or enemy.Name == "UvanitoPecorarito" and "Bush"
+	if not kind or pending[enemy] then
+		return
+	end
+
+	local root = enemy:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+
+	local started = workspace:GetServerTimeNow() + LEAD_IN
+	local duration = kind == "Sand" and 1.05 or 1.65
+	-- Frigo becomes visible inside the tornado; Uvanito when he jumps out of the full-grown bush.
+	local revealAt = kind == "Sand" and 0.9 or 1
+	local humanoid = enemy:FindFirstChildOfClass("Humanoid")
+	local record = {
+		parts = {},
+		root = root,
+		anchored = root.Anchored,
+		humanoid = humanoid,
+		displayDistance = humanoid and humanoid.DisplayDistanceType,
+	}
+	pending[enemy] = record
+
+	-- Timing and size info for the client effects.
+	local size = enemy:GetExtentsSize()
+	enemy:SetAttribute("SpawnKind", kind)
+	enemy:SetAttribute("SpawnAt", started)
+	enemy:SetAttribute("SpawnDuration", duration)
+	enemy:SetAttribute("SpawnHeight", size.Y)
+	enemy:SetAttribute("SpawnRadius", math.max(size.X, size.Z) * 0.55)
+	enemy:SetAttribute("SpawnGround", root.Position - Vector3.yAxis * (enemy:GetAttribute("GroundOffset") or size.Y / 2))
+	enemy:SetAttribute("Spawning", true)
+
+	-- Hide the whole rig and make it untouchable until the reveal.
+	for _, p in enemy:GetDescendants() do
+		if p:IsA("BasePart") then
+			record.parts[p] = { p.Transparency, p.CanCollide, p.CanQuery, p.CanTouch }
+			p.Transparency = 1
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+		elseif p:IsA("Decal") or p:IsA("Texture") then
+			record.parts[p] = { p.Transparency }
+			p.Transparency = 1
+		end
+	end
+	-- Claude: the built-in Humanoid name/health bar would otherwise float over the invisible rig.
+	if humanoid then
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	end
+	root.Anchored = true
+	Tags:AddTag(enemy, "BrainrotSpawnPresentation")
+
+	-- Claude: a death handler (ragdoll) owns the rig's look from then on, so never undo its changes.
+	local function stillOurs()
+		return pending[enemy] == record and enemy:IsDescendantOf(workspace) and not enemy:GetAttribute("Ragdolled")
+	end
+
+	-- Reveal: make the rig visible again.
+	task.delay(LEAD_IN + revealAt, function()
+		if not stillOurs() then
+			return
+		end
+		for p, v in record.parts do
+			if p.Parent then
+				p.Transparency = v[1]
+			end
+		end
+		if humanoid then
+			humanoid.DisplayDistanceType = record.displayDistance
+		end
+	end)
+
+	-- Finish: restore collisions, unfreeze, and hand back to the normal AI.
+	task.delay(LEAD_IN + duration, function()
+		if pending[enemy] ~= record then
+			return
+		end
+		local ours = stillOurs()
+		pending[enemy] = nil
+		if not ours then
+			return
+		end
+		for p, v in record.parts do
+			if p.Parent then
+				p.Transparency = v[1]
+				if p:IsA("BasePart") then
+					p.CanCollide = v[2]
+					p.CanQuery = v[3]
+					p.CanTouch = v[4]
+				end
+			end
+		end
+		if humanoid then
+			humanoid.DisplayDistanceType = record.displayDistance
+		end
+		root.Anchored = record.anchored
+		if not root.Anchored then
+			root:SetNetworkOwner(nil)
+			-- Claude: being anchored knocks a physics Humanoid (Frigo) into FallingDown; without this he
+			-- sinks ~3 studs into the floor when released. Put him back to normal walking.
+			if humanoid and humanoid.Health > 0 then
+				humanoid:ChangeState(Enum.HumanoidStateType.Running)
+			end
+		end
+		enemy:SetAttribute("Spawning", false)
+	end)
+end
+
+-- Yields until the entrance is over. Returns true if the enemy is still alive and in the world.
+function Presentation.Wait(enemy)
+	local record = pending[enemy]
+	while record and pending[enemy] == record and enemy:IsDescendantOf(workspace) do
+		task.wait(0.03)
+	end
+	local humanoid = enemy:FindFirstChildOfClass("Humanoid")
+	return enemy:IsDescendantOf(workspace) and humanoid and humanoid.Health > 0
+end
+
+return Presentation
