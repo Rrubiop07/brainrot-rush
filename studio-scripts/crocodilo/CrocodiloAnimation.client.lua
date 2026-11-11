@@ -14,6 +14,24 @@ local POT_DANCE_END = 2.85 -- hops off
 local POT_JUMP_END = 3.3 -- lands and the server lets him chase
 local POT_TOP = 4.5 -- how high the plant top is above the ground
 
+-- Claude: dance music, the user's own Crocodilo sound (uploaded to their account as "Crocodilo Dance").
+-- Plays from Crocodilo while he dances (normal dance stops and the dance on top of the pot), 3D so it fades
+-- with distance. At most MAX_DANCE_SOUNDS play at once per player so a big wave doesn't get noisy.
+local DANCE_SOUND_ID = "rbxassetid://78203370604172"
+local DANCE_SOUND_START = 0 -- seconds into the sound to start from
+local DANCE_SOUND_VOLUME = 0.6
+local DANCE_HEAR_DISTANCE = 90
+local MAX_DANCE_SOUNDS = 3
+local playingSounds = 0
+
+local function stopMusic(r)
+	if r.sound and r.musicOn then
+		r.sound:Stop()
+		playingSounds = math.max(0, playingSounds - 1)
+	end
+	r.musicOn = false
+end
+
 local rigs, pending = {}, {}
 
 local function attach(model)
@@ -35,7 +53,15 @@ local function attach(model)
 		end
 		pending[model] = nil
 		if ok and model:IsDescendantOf(workspace) then
-			rigs[model] = { m = motors, phase = 0, blend = 0, time = 0 }
+			local sound = Instance.new("Sound")
+			sound.Name = "CrocodiloDanceMusic"
+			sound.SoundId = DANCE_SOUND_ID
+			sound.Volume = DANCE_SOUND_VOLUME
+			sound.RollOffMode = Enum.RollOffMode.InverseTapered
+			sound.RollOffMinDistance = 12
+			sound.RollOffMaxDistance = DANCE_HEAR_DISTANCE
+			sound.Parent = model:FindFirstChild("Torso") or model.PrimaryPart
+			rigs[model] = { m = motors, phase = 0, blend = 0, time = 0, sound = sound, musicOn = false }
 		end
 	end)
 end
@@ -54,6 +80,7 @@ end
 Tags:GetInstanceRemovedSignal(TAG):Connect(function(model)
 	local r = rigs[model]
 	if r then
+		stopMusic(r)
 		for _, motor in r.m do
 			if motor.Parent then
 				motor.Transform = CFrame.identity
@@ -97,6 +124,7 @@ RunService.PreSimulation:Connect(function(dt)
 	local now = workspace:GetServerTimeNow()
 	for model, r in rigs do
 		if not model:IsDescendantOf(workspace) or model:GetAttribute("Ragdolled") then
+			stopMusic(r)
 			rigs[model] = nil
 			continue
 		end
@@ -160,6 +188,28 @@ RunService.PreSimulation:Connect(function(dt)
 				pose.neck = CFrame.Angles(0.1 * b, math.sin(r.time * 1.3) * 0.08 * (1 - b), 0)
 				pose.tail = CFrame.Angles(0, math.sin(r.phase * 0.5 + r.time) * 0.35, 0)
 			end
+		end
+
+		-- Claude: dance music on while dancing (on the pot, or a normal dance stop), off otherwise.
+		local dancing
+		if model:GetAttribute("Spawning") and model:GetAttribute("SpawnKind") == "Pot" then
+			local t = now - (model:GetAttribute("SpawnAt") or now)
+			dancing = t >= POT_RISE_END and t < POT_JUMP_END
+		else
+			dancing = model:GetAttribute("CrocState") == "Dancing"
+		end
+		if dancing and not r.musicOn and r.sound then
+			local camera = workspace.CurrentCamera
+			local near = camera and r.sound.Parent
+				and (camera.CFrame.Position - r.sound.Parent.Position).Magnitude < DANCE_HEAR_DISTANCE
+			if near and playingSounds < MAX_DANCE_SOUNDS then
+				r.sound.TimePosition = DANCE_SOUND_START
+				r.sound:Play()
+				r.musicOn = true
+				playingSounds += 1
+			end
+		elseif not dancing and r.musicOn then
+			stopMusic(r)
 		end
 
 		m.Body.Transform = CFrame.new(0, lift, 0) * pose.body

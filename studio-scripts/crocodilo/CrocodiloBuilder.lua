@@ -203,7 +203,7 @@ function Builder.Build()
 		KillXP = 20,
 		FirstWave = 12,
 		DanceEvery = 5,
-		DanceSeconds = 2.4,
+		DanceSeconds = 3, -- Claude: 6 steps x 0.5 s, on the beat of his dance sound
 		CrocState = "Idle",
 		StateStartedAt = 0,
 	} do
