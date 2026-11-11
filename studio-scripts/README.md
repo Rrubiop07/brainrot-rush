@@ -46,3 +46,5 @@ The `testing/` snapshots are the Studio-only **Test Brainrots** menu. See [testi
 The `uvanito/` RoundManager, EnemyService, BrainrotWaveConfig, UvanitoBehavior, UvanitoAnimation and UvanitoDeath snapshots were also updated to the current, formatted Studio versions.
 
 The `lobby/` snapshots are the lobby Spectate and AFK buttons. See [lobby/README.md](lobby/README.md).
+
+The `lobby-night/` snapshots are the lobby night lighting, moon and working clock tower. See [lobby-night/README.md](lobby-night/README.md).
