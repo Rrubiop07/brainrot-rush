@@ -25,7 +25,8 @@ end
 local function readyPlayers()
 	local ready = {}
 	for _, player in Players:GetPlayers() do
-		if alive(player.Character) then
+		-- Claude: AFK players (lobby AFK button) stay in the lobby and are not pulled into matches.
+		if alive(player.Character) and player:GetAttribute("AFK") ~= true then
 			table.insert(ready, player)
 		end
 	end

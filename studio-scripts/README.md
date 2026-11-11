@@ -44,3 +44,5 @@ The `testing/` snapshots are the Studio-only **Test Brainrots** menu. See [testi
 | lirili/LiriliBuilder.lua | ServerStorage.LiriliBuilder (ModuleScript) |
 
 The `uvanito/` RoundManager, EnemyService, BrainrotWaveConfig, UvanitoBehavior, UvanitoAnimation and UvanitoDeath snapshots were also updated to the current, formatted Studio versions.
+
+The `lobby/` snapshots are the lobby Spectate and AFK buttons. See [lobby/README.md](lobby/README.md).
