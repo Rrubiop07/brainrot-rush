@@ -48,3 +48,7 @@ The `uvanito/` RoundManager, EnemyService, BrainrotWaveConfig, UvanitoBehavior, 
 The `lobby/` snapshots are the lobby Spectate and AFK buttons. See [lobby/README.md](lobby/README.md).
 
 The `lobby-night/` snapshots are the lobby night lighting, moon and working clock tower. See [lobby-night/README.md](lobby-night/README.md).
+
+The `range/` snapshots are the shooting-range PvP and Shift Lock fix. See [range/README.md](range/README.md).
+
+The `lobby-outskirts/` notes cover the lobby boundary, distant mountains and detached-object fixes. See [lobby-outskirts/README.md](lobby-outskirts/README.md).
