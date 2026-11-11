@@ -197,13 +197,13 @@ function Builder.Build()
 		GroundOffset = 2.5,
 		AgentRadius = 1.8,
 		AgentHeight = 9,
-		WalkSpeed = 14,
+		WalkSpeed = 16, -- Claude: faster to make up for the longer 3.9 s dance
 		BiteDamage = 10,
 		AttackRange = 4.5,
 		KillXP = 20,
 		FirstWave = 12,
 		DanceEvery = 5,
-		DanceSeconds = 3, -- Claude: 6 steps x 0.5 s, on the beat of his dance sound
+		DanceSeconds = 3.9, -- Claude: the full length of his dance sound
 		CrocState = "Idle",
 		StateStartedAt = 0,
 	} do

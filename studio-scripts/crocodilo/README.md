@@ -14,7 +14,7 @@ Added by Claude (Nov 2026).
 
 **Model** — blocky upright crocodile (~10 studs incl. crown, 443 parts): pineapple body with golden diamond tiles, green leaf crown, croc head with teeth and white-framed sunglasses, clawed arms, legs, spiky tail. Motor6Ds in `CrocJoints`: Body, Neck, Jaw, Left/RightShoulder, Left/RightHip, Tail.
 
-**Behaviour** — anchored, server-moved like Uvanito/Lirili. WalkSpeed 14 (Camello 8.8), 90 HP, bite 10 (x wave multiplier), 20 XP, first wave 12. Every `DanceEvery` (5) seconds of chasing he dances for `DanceSeconds` (3 s, 0.5 s per step on the beat of his sound): six side steps right/left, body sway, arms straight out like a DJ, then resumes. Death: falls on his back with the mouth open, fades after 5.5 s.
+**Behaviour** — anchored, server-moved like Uvanito/Lirili. WalkSpeed 16 (Camello 8.8; raised from 14 for the longer dance), 90 HP, bite 10 (x wave multiplier), 20 XP, first wave 12. Every `DanceEvery` (5) seconds of chasing he dances for `DanceSeconds` (3.9 s, the full length of his dance sound): six side steps right/left, body sway, arms straight out like a DJ, then resumes. Death: falls on his back with the mouth open, fades after 5.5 s.
 
 **Waves** (regular slots; Crocodilo takes Camello slots, totals unchanged):
 
