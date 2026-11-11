@@ -16,6 +16,7 @@ local pending = setmetatable({}, { __mode = "k" })
 function Presentation.Prepare(enemy)
 	local kind = enemy.Name == "FrigoCamello" and "Sand"
 		or enemy.Name == "UvanitoPecorarito" and "Bush"
+		or enemy.Name == "Crocodilo" and "Pot" -- Claude: pot entrance
 	if not kind or pending[enemy] then
 		return
 	end
@@ -26,9 +27,10 @@ function Presentation.Prepare(enemy)
 	end
 
 	local started = workspace:GetServerTimeNow() + LEAD_IN
-	local duration = kind == "Sand" and 1.05 or 1.65
+	local duration = kind == "Sand" and 1.05 or kind == "Pot" and 3.3 or 1.65
 	-- Frigo becomes visible inside the tornado; Uvanito when he jumps out of the full-grown bush.
-	local revealAt = kind == "Sand" and 0.9 or 1
+	-- Claude: Crocodilo appears inside the pot's leaves at 1.35 s, dances on top, hops off at 3.3 s.
+	local revealAt = kind == "Sand" and 0.9 or kind == "Pot" and 1.35 or 1
 	local humanoid = enemy:FindFirstChildOfClass("Humanoid")
 	local record = {
 		parts = {},

@@ -52,3 +52,5 @@ The `lobby-night/` snapshots are the lobby night lighting, moon and working cloc
 The `range/` snapshots are the shooting-range PvP and Shift Lock fix. See [range/README.md](range/README.md).
 
 The `lobby-outskirts/` notes cover the lobby boundary, distant mountains and detached-object fixes. See [lobby-outskirts/README.md](lobby-outskirts/README.md).
+
+The `crocodilo/` snapshots are the Crocodilo brainrot (model, behaviour, animation, death, pot entrance, waves). See [crocodilo/README.md](crocodilo/README.md).

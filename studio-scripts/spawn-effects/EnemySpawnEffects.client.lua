@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local TAG = "BrainrotSpawnPresentation"
 local EFFECT_LIFETIME = 2.3 -- seconds after SpawnAt before an effect is removed
+local POT_LIFETIME = 4.4 -- Claude: Crocodilo's pot entrance runs longer
 local MAX_VIEW_DISTANCE = 350 -- skip effects that are too far away to see
 
 -- Claude: the sand entrance is now a solid funnel of spinning blocky sand bands
@@ -174,6 +175,99 @@ local function updateTornado(c, age)
 	end
 end
 
+-- Claude: Crocodilo's pot entrance (~20 parts). Timeline in seconds after SpawnAt:
+-- 0-0.35 puddle spreads, 0.35-1.0 terracotta pot rises out of it with 3 ripple rings, 0.9-1.5 pineapple
+-- leaves grow, (1.35 Crocodilo appears on top and dances, 2.85 hops off; see CrocodiloAnimation),
+-- 3.0-3.7 leaves shrink and the pot sinks back into the puddle, 3.6-4.2 the puddle shrinks away.
+local POT_COLOR = Color3.fromRGB(196, 98, 58)
+local POT_DARK = Color3.fromRGB(176, 84, 48)
+local POT_LEAVES = { Color3.fromRGB(46, 104, 52), Color3.fromRGB(60, 122, 60), Color3.fromRGB(36, 88, 46) }
+local POT_DEPTH = 3.6 -- how far below the floor the pot starts and ends
+
+local function disc(model, name, color, material)
+	local p = part(model, name, Vector3.new(0.1, 0.1, 0.1), color)
+	p.Shape = Enum.PartType.Cylinder
+	if material then
+		p.Material = material
+	end
+	p.Transparency = 1
+	return p
+end
+
+local function buildPot(c, model)
+	c.puddle = disc(model, "Puddle", Color3.fromRGB(70, 120, 170), Enum.Material.Glass)
+	c.ripples = {}
+	for i = 1, 3 do
+		c.ripples[i] = disc(model, "Ripple", Color3.fromRGB(160, 205, 235))
+	end
+	-- Pot: saucer, three tapering bands, rim, soil. Each entry: height, radius, centre height above the floor.
+	c.potParts = {}
+	for _, spec in {
+		{ "Saucer", 0.25, 2.0, 0.13, POT_DARK },
+		{ "PotBase", 1.0, 1.3, 0.75, POT_COLOR },
+		{ "PotMiddle", 1.0, 1.5, 1.75, POT_COLOR },
+		{ "PotUpper", 0.8, 1.65, 2.65, POT_COLOR },
+		{ "PotRim", 0.35, 1.85, 3.12, POT_DARK },
+		{ "Soil", 0.12, 1.6, 3.28, Color3.fromRGB(58, 40, 28) },
+	} do
+		local p = disc(model, spec[1], spec[5])
+		p.Size = Vector3.new(spec[2], spec[3] * 2, spec[3] * 2)
+		table.insert(c.potParts, { part = p, y = spec[4] })
+	end
+	-- Long spiky leaves fanning out of the soil, two rings.
+	c.potLeaves = {}
+	for i = 1, 12 do
+		local outer = i % 2 == 0
+		local a = i / 12 * math.pi * 2 + (outer and 0.26 or 0)
+		local p = part(model, "PotLeaf", Vector3.new(0.34, 0.1, 0.08), POT_LEAVES[i % 3 + 1])
+		p.Transparency = 1
+		table.insert(c.potLeaves, {
+			part = p,
+			angle = a,
+			tilt = math.rad(outer and 58 or 28),
+			length = outer and 3.4 or 2.7,
+		})
+	end
+end
+
+local function updatePot(c, age)
+	local up = CFrame.Angles(0, 0, math.pi / 2) -- cylinders stand upright
+	-- Puddle
+	local puddleSize = 6.4 * ease(age / 0.35) * (1 - ease((age - 3.6) / 0.6))
+	c.puddle.Size = Vector3.new(0.06, math.max(0.05, puddleSize), math.max(0.05, puddleSize))
+	c.puddle.CFrame = CFrame.new(c.origin + Vector3.new(0, 0.04, 0)) * up
+	c.puddle.Transparency = if age < 0 then 1 else 0.3 + 0.7 * ease((age - 3.6) / 0.6)
+	-- Ripples spread from the pot as it comes up.
+	for i, ring in c.ripples do
+		local t = (age - (0.35 + (i - 1) * 0.25)) / 0.7
+		if t < 0 or t > 1 then
+			ring.Transparency = 1
+		else
+			local size = 3.4 + 4.6 * t
+			ring.Size = Vector3.new(0.03, size, size)
+			ring.CFrame = CFrame.new(c.origin + Vector3.new(0, 0.09 + i * 0.01, 0)) * up
+			ring.Transparency = 0.45 + 0.55 * t
+		end
+	end
+	-- Pot rises, then sinks back into the puddle.
+	local rise = ease((age - 0.35) / 0.65) - ease((age - 3.0) / 0.7)
+	local potY = -POT_DEPTH * (1 - rise)
+	for _, item in c.potParts do
+		item.part.CFrame = CFrame.new(c.origin + Vector3.new(0, potY + item.y, 0)) * up
+		item.part.Transparency = if age < 0.3 or rise <= 0.001 then 1 else 0
+	end
+	-- Leaves grow out of the soil, then shrink before the pot sinks.
+	local grow = ease((age - 0.9) / 0.6) * (1 - ease((age - 3.0) / 0.45))
+	local soil = c.origin + Vector3.new(0, potY + 3.3, 0)
+	for _, leaf in c.potLeaves do
+		local length = math.max(0.1, leaf.length * grow)
+		leaf.part.Size = Vector3.new(0.34, length, 0.08)
+		leaf.part.CFrame = CFrame.new(soil) * CFrame.Angles(0, leaf.angle, 0) * CFrame.Angles(leaf.tilt, 0, 0)
+			* CFrame.new(0, length / 2, 0)
+		leaf.part.Transparency = if grow <= 0.02 then 1 else 0
+	end
+end
+
 local function attach(enemy)
 	if seen[enemy] or not enemy:IsDescendantOf(workspace) then
 		return
@@ -188,7 +282,8 @@ local function attach(enemy)
 
 	-- Late joiners / late replication: don't start an entrance that is already over.
 	local age = workspace:GetServerTimeNow() - stamp
-	if age > EFFECT_LIFETIME then
+	local lifetime = kind == "Pot" and POT_LIFETIME or EFFECT_LIFETIME
+	if age > lifetime then
 		return
 	end
 	local camera = workspace.CurrentCamera
@@ -210,9 +305,12 @@ local function attach(enemy)
 		items = {},
 	}
 	local rng = Random.new(math.floor(stamp * 1000) % 2147483647)
+	c.lifetime = lifetime
 
 	if kind == "Sand" then
 		buildTornado(c, model)
+	elseif kind == "Pot" then
+		buildPot(c, model)
 	else
 		-- 12 leafy blocks in three layers that grow into a bush.
 		for i = 1, 12 do
@@ -258,7 +356,7 @@ RunService.RenderStepped:Connect(function()
 	local now = workspace:GetServerTimeNow()
 	for enemy, c in active do
 		local age = now - c.stamp
-		if not enemy:IsDescendantOf(workspace) or age > EFFECT_LIFETIME then
+		if not enemy:IsDescendantOf(workspace) or age > (c.lifetime or EFFECT_LIFETIME) then
 			c.model:Destroy()
 			active[enemy] = nil
 			continue
@@ -266,6 +364,8 @@ RunService.RenderStepped:Connect(function()
 
 		if c.kind == "Sand" then
 			updateTornado(c, age)
+		elseif c.kind == "Pot" then
+			updatePot(c, age)
 		else
 			-- Bush grows over 1s, holds, then shrinks and fades from 1.05s.
 			local growth = ease(age / 1) * (1 - ease((age - 1.05) / 0.55))

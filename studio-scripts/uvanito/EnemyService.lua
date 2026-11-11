@@ -159,6 +159,11 @@ function EnemyService.SpawnWave(arena, participants, count, roundId, waveNumber,
 				Uvanito.Bind(enemy, participants, wave)
 				return
 			end
+			-- Claude: Crocodilo (pineapple crocodile) has his own chase / bite / dance brain.
+			if enemy:GetAttribute("Behavior") == "CrocodiloDance" then
+				require(script.Parent:WaitForChild("CrocodiloBehavior")).Bind(enemy, participants, wave)
+				return
+			end
 			task.spawn(function()
 				local path = PathfindingService:CreatePath({
 					AgentRadius = enemy:GetAttribute("AgentRadius") or 2.2,
