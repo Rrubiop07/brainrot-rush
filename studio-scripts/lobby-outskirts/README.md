@@ -14,7 +14,7 @@ Added by Claude (Nov 2026). The built scenery lives in the place (StationLobby m
 1. `1_NearHills`: 26 green stepped hills at 430-560 studs with simple 3-layer pines.
 2. `2_Mountains`: 20 mountains at 720-920 studs, 260-380 tall, green low / rock high, smaller 1-2 layer pines on the lower slopes, snow on the top tiers.
 3. `3_FarPeaks`: 16 bluish peaks at 1,200-1,450 studs, 500-700 tall, snow caps.
-Snow caps are dim Neon (148,162,190) so they read as moonlit at night. `OutskirtsGround` (3600x3600) closes the void below the horizon. Lobby fog was moved out to LobbyFogStart 300 / LobbyFogEnd 3200 so the far peaks fade instead of vanishing.
+Snow caps are matte Snow material, colour (196,206,222) (an earlier Neon version glowed too much). `OutskirtsGround` (3600x3600) closes the void below the horizon. Lobby fog was moved out to LobbyFogStart 300 / LobbyFogEnd 3200 so the far peaks fade instead of vanishing.
 
 **Detached-object sweep** — all 12,190 visible lobby parts checked for touching nothing; 6 found and fixed (originals kept in `ClaudeOrigPosition` attributes): LaneNumber1-3 raised 0.3 to hang from the canopy beam, two `RangeRulesPost` supports added under the floating RangeRules board, the locomotive Headlight moved back onto the boiler, two floating bush leaf clumps nudged onto their bushes. No unanchored parts in the lobby.
 
