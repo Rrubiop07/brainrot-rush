@@ -164,6 +164,11 @@ function EnemyService.SpawnWave(arena, participants, count, roundId, waveNumber,
 				require(script.Parent:WaitForChild("CrocodiloBehavior")).Bind(enemy, participants, wave)
 				return
 			end
+			-- Claude: Udin Din Din Dun (buff orange) chases and punches.
+			if enemy:GetAttribute("Behavior") == "UdinPunch" then
+				require(script.Parent:WaitForChild("UdinBehavior")).Bind(enemy, participants, wave)
+				return
+			end
 			task.spawn(function()
 				local path = PathfindingService:CreatePath({
 					AgentRadius = enemy:GetAttribute("AgentRadius") or 2.2,

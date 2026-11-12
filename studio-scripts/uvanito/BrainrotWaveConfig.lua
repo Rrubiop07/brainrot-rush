@@ -31,6 +31,20 @@ function Waves.CrocodiloCount(wave, camelloSlots)
 	return math.min(wanted, camelloSlots)
 end
 
+-- Claude (Nov 2026): Udin Din Din Dun joins at wave 17 and takes some of the non-Uvanito slots first
+-- (the rest split between Crocodilo and Camello as above).
+--   wave: 17 18 19 20 21 22 23 24 25 26+
+--   Udin:  1  2  2  3  3  4  4  5  5  6
+function Waves.UdinCount(wave, slots)
+	local wanted = if wave < 17 then 0 else math.min(6, 1 + math.ceil((wave - 17) / 2))
+	return math.min(wanted, slots)
+end
+
+-- true for the slots (1..total) that get one of `count` picks, spread evenly
+local function spreadPick(slot, count, total)
+	return count > 0 and math.floor(slot * count / total) > math.floor((slot - 1) * count / total)
+end
+
 function Waves.EnemyAt(wave, index)
 	if wave < 4 then
 		return "FrigoCamello"
@@ -42,13 +56,17 @@ function Waves.EnemyAt(wave, index)
 	-- Claude: spread the Crocodilo slots evenly among the remaining (Camello) slots.
 	local regular = Waves.Count(wave) - (bosses[wave] and 1 or 0)
 	local uvanitoTotal = math.ceil(regular / interval)
-	local camelloSlots = regular - uvanitoTotal
-	local croc = Waves.CrocodiloCount(wave, camelloSlots)
-	if croc <= 0 then
-		return "FrigoCamello"
+	local otherSlots = regular - uvanitoTotal
+	local slot = index - math.ceil(index / interval) -- this index's position among the non-Uvanito slots (1-based)
+	-- Claude: Udin Din Din Dun first
+	local udin = Waves.UdinCount(wave, otherSlots)
+	if spreadPick(slot, udin, otherSlots) then
+		return "UdinDinDinDun"
 	end
-	local slot = index - math.ceil(index / interval) -- this index's position among the Camello slots (1-based)
-	if math.floor(slot * croc / camelloSlots) > math.floor((slot - 1) * croc / camelloSlots) then
+	slot -= math.floor(slot * udin / otherSlots)
+	local camelloSlots = otherSlots - udin
+	local croc = Waves.CrocodiloCount(wave, camelloSlots)
+	if spreadPick(slot, croc, camelloSlots) then
 		return "Crocodilo"
 	end
 	return "FrigoCamello"

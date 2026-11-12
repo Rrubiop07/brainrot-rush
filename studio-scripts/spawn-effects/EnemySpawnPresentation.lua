@@ -17,6 +17,7 @@ function Presentation.Prepare(enemy)
 	local kind = enemy.Name == "FrigoCamello" and "Sand"
 		or enemy.Name == "UvanitoPecorarito" and "Bush"
 		or enemy.Name == "Crocodilo" and "Pot" -- Claude: pot entrance
+		or enemy.Name == "UdinDinDinDun" and "Bench" -- Claude: bench press entrance (drawn by UdinAnimation)
 	if not kind or pending[enemy] then
 		return
 	end
@@ -27,10 +28,11 @@ function Presentation.Prepare(enemy)
 	end
 
 	local started = workspace:GetServerTimeNow() + LEAD_IN
-	local duration = kind == "Sand" and 1.05 or kind == "Pot" and 3.3 or 1.65
+	local duration = kind == "Sand" and 1.05 or kind == "Pot" and 3.3 or kind == "Bench" and 4.6 or 1.65
 	-- Frigo becomes visible inside the tornado; Uvanito when he jumps out of the full-grown bush.
 	-- Claude: Crocodilo appears inside the pot's leaves at 1.35 s, dances on top, hops off at 3.3 s.
-	local revealAt = kind == "Sand" and 0.9 or kind == "Pot" and 1.35 or 1
+	-- Claude: Udin Din Din Dun is on the bench from the start: press, throw, hop off, roar, then chase at 4.6 s.
+	local revealAt = kind == "Sand" and 0.9 or kind == "Pot" and 1.35 or kind == "Bench" and 0.2 or 1
 	local humanoid = enemy:FindFirstChildOfClass("Humanoid")
 	local record = {
 		parts = {},

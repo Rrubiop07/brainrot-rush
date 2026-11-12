@@ -278,6 +278,9 @@ local function attach(enemy)
 	if not stamp or typeof(origin) ~= "Vector3" then
 		return
 	end
+	if kind == "Bench" then
+		return -- Claude: Udin Din Din Dun's bench entrance is drawn by UdinAnimation
+	end
 	seen[enemy] = true
 
 	-- Late joiners / late replication: don't start an entrance that is already over.
