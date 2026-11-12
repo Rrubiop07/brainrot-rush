@@ -8,9 +8,9 @@ local Poses = require(game:GetService("ReplicatedStorage"):WaitForChild("UdinPos
 
 local TAG = "UdinAnimated"
 
--- The roar: a free "RAHHHHHHHHH" clip from the Roblox Creator Store (placeholder until the user picks the
--- gym-lifting grunt they want). Swap the id here to change it.
-local ROAR_SOUND_ID = "rbxassetid://120898948780322"
+-- The roar: "weight lifting simulator scream" (the RAAHH the user picked), a free Roblox Creator Store
+-- sound, 1.34 s. Swap the id here to change it.
+local ROAR_SOUND_ID = "rbxassetid://137114554238454"
 local ROAR_VOLUME = 1
 local ROAR_HEAR_DISTANCE = 120
 
