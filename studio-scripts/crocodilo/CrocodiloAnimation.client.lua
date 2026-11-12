@@ -14,11 +14,11 @@ local POT_DANCE_END = 2.85 -- hops off
 local POT_JUMP_END = 3.3 -- lands and the server lets him chase
 local POT_TOP = 4.5 -- how high the plant top is above the ground
 
--- Claude: dance music, an original 120 BPM beat with a text-to-speech "Crocodilo! Ananasino!" made for the
--- user (uploaded to their account as "Crocodilo Ananasino Dance"; replaces an earlier upload Roblox rejected).
+-- Claude: dance music, the user's own Crocodilo dance clip with the two flagged words silenced (uploaded to
+-- their account as "Dance Beat 2", approved Nov 2026). Earlier sound: 121130777944234 (Ananasino TTS beat).
 -- Plays from Crocodilo while he dances (normal dance stops and the dance on top of the pot), 3D so it fades
 -- with distance. At most MAX_DANCE_SOUNDS play at once per player so a big wave doesn't get noisy.
-local DANCE_SOUND_ID = "rbxassetid://121130777944234"
+local DANCE_SOUND_ID = "rbxassetid://101979028392523"
 local DANCE_SOUND_START = 0 -- seconds into the sound to start from
 local DANCE_SOUND_VOLUME = 0.6
 local DANCE_HEAR_DISTANCE = 90
