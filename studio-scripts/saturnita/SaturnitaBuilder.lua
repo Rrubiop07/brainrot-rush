@@ -92,28 +92,33 @@ function Builder.Build()
 		detail(body, "PlanetBand", Vector3.new(0.55, d, d), CFrame.new(CENTER + Vector3.new(0, dy, 0)) * UPRIGHT, BANDS[(i - 1) % #BANDS + 1], Enum.PartType.Cylinder)
 	end
 
-	-- Cow face on the front of the planet.
-	local faceZ = CENTER.Z - RADIUS
-	detail(body, "CowFace", Vector3.new(3.8, 3.6, 1.6), CFrame.new(0, 11.9, faceZ + 0.3), COW_WHITE)
-	detail(body, "CowForehead", Vector3.new(3.2, 1.0, 1.4), CFrame.new(0, 13.6, faceZ + 0.5), COW_WHITE)
+	-- Cow head on a short neck, sticking out from the front of the planet (Claude, user request: it looked
+	-- glued on). The head has its own Neck motor so the client can nod it.
+	detail(body, "CowNeck", Vector3.new(2.6, 2.6, 2.8), CFrame.new(0, 11.0, -5.5), COW_WHITE)
+	detail(body, "NeckPatch", Vector3.new(2.66, 1.0, 1.6), CFrame.new(0, 11.95, -5.4), COW_BLACK)
+	local F = -8.8 -- front of the face
+	local head = part("CowHead", Vector3.new(3.8, 3.8, 3.2), CFrame.new(0, 11.9, -7.2), COW_WHITE)
+	motor("Neck", body, head, CFrame.new(0, 11.2, -5.4))
+	detail(head, "CowForehead", Vector3.new(3.2, 1.0, 2.6), CFrame.new(0, 13.75, -7.0), COW_WHITE)
 	for _, side in { -1, 1 } do
 		-- black patches round the eyes, white blaze down the middle
-		detail(body, "CowPatch", Vector3.new(1.35, 2.2, 0.2), CFrame.new(side * 1.25, 12.4, faceZ - 0.55), COW_BLACK)
-		detail(body, "CowEye", Vector3.new(0.6, 0.6, 0.12), CFrame.new(side * 1.05, 12.45, faceZ - 0.7), rgb(250, 248, 240))
-		detail(body, "CowPupil", Vector3.new(0.34, 0.4, 0.1), CFrame.new(side * 1.0, 12.4, faceZ - 0.78), rgb(30, 22, 18))
+		detail(head, "CowPatch", Vector3.new(1.35, 2.2, 0.2), CFrame.new(side * 1.25, 12.4, F - 0.05), COW_BLACK)
+		detail(head, "CowPatchSide", Vector3.new(0.2, 2.0, 1.8), CFrame.new(side * 1.95, 12.3, -7.6), COW_BLACK)
+		detail(head, "CowEye", Vector3.new(0.6, 0.6, 0.12), CFrame.new(side * 1.05, 12.45, F - 0.17), rgb(250, 248, 240))
+		detail(head, "CowPupil", Vector3.new(0.34, 0.4, 0.1), CFrame.new(side * 1.0, 12.4, F - 0.25), rgb(30, 22, 18))
 		-- ears: black, with pink inside, sticking out to the sides
-		local ear = detail(body, "CowEar", Vector3.new(2.0, 1.0, 0.35), CFrame.new(side * 2.85, 12.9, faceZ + 0.6) * CFrame.Angles(0, side * math.rad(-20), side * math.rad(-15)), COW_BLACK)
-		detail(body, "CowEarInner", Vector3.new(1.4, 0.6, 0.1), ear.CFrame * CFrame.new(side * 0.1, 0, -0.2), rgb(214, 140, 132))
+		local ear = detail(head, "CowEar", Vector3.new(2.0, 1.0, 0.35), CFrame.new(side * 2.75, 12.9, -6.6) * CFrame.Angles(0, side * math.rad(-20), side * math.rad(-15)), COW_BLACK)
+		detail(head, "CowEarInner", Vector3.new(1.4, 0.6, 0.1), ear.CFrame * CFrame.new(side * 0.1, 0, -0.2), rgb(214, 140, 132))
 		-- horns: two curving segments up and out
-		local base = CFrame.new(side * 1.45, 14.1, faceZ + 0.6)
-		local h1 = detail(body, "Horn", Vector3.new(0.6, 1.4, 0.6), base * CFrame.Angles(0, 0, side * math.rad(-35)) * CFrame.new(0, 0.6, 0), HORN)
-		detail(body, "HornTip", Vector3.new(0.42, 1.2, 0.42), h1.CFrame * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, side * math.rad(45)) * CFrame.new(0, 0.5, 0), rgb(186, 170, 138))
+		local base = CFrame.new(side * 1.45, 14.1, -6.6)
+		local h1 = detail(head, "Horn", Vector3.new(0.6, 1.4, 0.6), base * CFrame.Angles(0, 0, side * math.rad(-35)) * CFrame.new(0, 0.6, 0), HORN)
+		detail(head, "HornTip", Vector3.new(0.42, 1.2, 0.42), h1.CFrame * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, side * math.rad(45)) * CFrame.new(0, 0.5, 0), rgb(186, 170, 138))
 	end
-	detail(body, "CowMuzzle", Vector3.new(3.0, 1.6, 1.3), CFrame.new(0, 10.4, faceZ - 0.55), MUZZLE)
+	detail(head, "CowMuzzle", Vector3.new(3.0, 1.6, 1.4), CFrame.new(0, 10.6, F - 0.6), MUZZLE)
 	for _, side in { -1, 1 } do
-		detail(body, "CowNostril", Vector3.new(0.45, 0.4, 0.1), CFrame.new(side * 0.6, 10.6, faceZ - 1.22), rgb(70, 46, 44))
+		detail(head, "CowNostril", Vector3.new(0.45, 0.4, 0.1), CFrame.new(side * 0.6, 10.8, F - 1.32), rgb(70, 46, 44))
 	end
-	detail(body, "CowMouth", Vector3.new(1.6, 0.1, 0.1), CFrame.new(0, 9.85, faceZ - 1.22), rgb(110, 70, 66))
+	detail(head, "CowMouth", Vector3.new(1.6, 0.1, 0.1), CFrame.new(0, 10.05, F - 1.32), rgb(110, 70, 66))
 
 	-- The ring: a wide flat disc with darker and lighter stripes and rocks riding on it. It has its own
 	-- motor so the client can spin it.

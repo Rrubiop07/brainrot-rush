@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local TAG = "SaturnitaAnimated"
-local JOINTS = { "Body", "LeftHip", "RightHip", "Ring" }
+local JOINTS = { "Body", "LeftHip", "RightHip", "Ring", "Neck" }
 local IMPACT_SOUND = "rbxassetid://9119042093" -- "Shale Break 12 (SFX)", Pro Sound Effects (free)
 local ROCK_COLORS = { Color3.fromRGB(110, 104, 98), Color3.fromRGB(132, 124, 116), Color3.fromRGB(92, 88, 84) }
 local WARN_RED = Color3.fromRGB(255, 40, 40)
@@ -79,6 +79,8 @@ RunService.PreSimulation:Connect(function(dt)
 		r.phase += dt * speed * 0.6
 
 		local body, left, right = CFrame.identity, CFrame.identity, CFrame.identity
+		-- Claude: her head sits on a short neck; it nods with each step, idles, and moves with her throws
+		local neck = CFrame.Angles(math.sin(r.time * 1.4) * 0.05, math.sin(r.time * 0.7) * 0.12, 0)
 		local spinRate = 0.7
 		if state == "Dead" then
 			-- topples over backwards, the ring tipping the other way
@@ -87,12 +89,14 @@ RunService.PreSimulation:Connect(function(dt)
 			left = CFrame.Angles(math.rad(-40) * k, 0, 0)
 			right = CFrame.Angles(math.rad(-25) * k, 0, 0)
 			spinRate = 0.7 * (1 - k)
+			neck = CFrame.Angles(math.rad(-35) * k, 0, math.rad(15) * k) -- head flops
 		elseif state == "Throwing" then
 			-- leans back as the ring whips round, then heaves forward as the rocks fly
 			local back = ease(age / 0.3) * (1 - ease((age - 0.3) / 0.25))
 			local forward = ease((age - 0.3) / 0.2) * (1 - ease((age - 0.65) / 0.35))
 			body = CFrame.new(0, 0.3 * back, 0) * CFrame.Angles(math.rad(12) * back - math.rad(14) * forward, 0, 0)
 			spinRate = 0.7 + 7 * (1 - ease((age - 0.6) / 0.4))
+			neck = CFrame.Angles(math.rad(20) * back - math.rad(25) * forward, 0, 0) -- head back, then thrust out
 		else
 			-- big flat-footed steps; the planet bobs and rocks side to side
 			local b = r.blend
@@ -101,12 +105,14 @@ RunService.PreSimulation:Connect(function(dt)
 			right = CFrame.new(0, math.max(0, -s) * 1.1 * b, s * 1.0 * b)
 			body = CFrame.new(0, math.abs(math.cos(r.phase)) * 0.35 * b + math.sin(r.time * 1.3) * 0.12, 0)
 				* CFrame.Angles(0, 0, s * 0.06 * b)
+			neck *= CFrame.Angles(math.abs(math.cos(r.phase)) * -0.12 * b, s * 0.08 * b, 0)
 		end
 		r.spin += spinRate * dt
 		m.Body.Transform = body
 		m.LeftHip.Transform = left
 		m.RightHip.Transform = right
 		m.Ring.Transform = CFrame.Angles(0, r.spin, 0)
+		m.Neck.Transform = neck
 	end
 end)
 
