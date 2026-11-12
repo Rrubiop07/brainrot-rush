@@ -95,13 +95,16 @@ end
 -- The statue pose he dies in: right arm flexing, left arm reaching up and out, looking at the raised hand.
 function Poses.statue()
 	local p = blank()
-	p.Body = A(rad(10), rad(14), rad(-5))
-	p.LeftHip = A(rad(-10), 0, rad(-9))
-	p.RightHip = A(rad(-10), 0, rad(9))
+	-- face turned toward the raised (left) arm and tilted up at it (user request); the raised arm and the
+	-- legs are turned back by the same amount so they stay where they were
+	local turn = rad(38)
+	p.Body = A(rad(18), turn, rad(-6))
+	p.LeftHip = A(0, -turn, 0) * A(rad(-14), 0, rad(-9))
+	p.RightHip = A(0, -turn, 0) * A(rad(-14), 0, rad(9))
 	-- flexing arm: fist curled in toward his face (user request)
 	p.RightShoulder = A(rad(28), 0, rad(82))
 	p.RightElbow = A(0, 0, rad(145))
-	p.LeftShoulder = A(rad(-10), 0, rad(-140))
+	p.LeftShoulder = A(0, -turn, 0) * A(rad(-10), 0, rad(-140))
 	p.LeftElbow = A(0, 0, rad(-8))
 	return p
 end
