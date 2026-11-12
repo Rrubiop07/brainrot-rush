@@ -6,6 +6,8 @@ local Waves = { MaxWaves = 1000 }
 local bosses = {
 	[5] = { Kind = "LiriliLarila", Health = 350, XP = 60 },
 	[15] = { Kind = "LiriliLarila", Health = 500, XP = 100 },
+	-- Claude (Nov 2026): La Vaca Saturno Saturnita, the wave 25 boss (health is a first guess, easy to change).
+	[25] = { Kind = "LaVacaSaturnita", Health = 1000, XP = 150 },
 }
 
 function Waves.BossAt(wave)

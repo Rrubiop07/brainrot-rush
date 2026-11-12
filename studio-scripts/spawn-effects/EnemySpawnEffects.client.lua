@@ -278,8 +278,8 @@ local function attach(enemy)
 	if not stamp or typeof(origin) ~= "Vector3" then
 		return
 	end
-	if kind == "Bench" or kind == "Storm" then
-		return -- Claude: drawn by UdinAnimation (bench) and LiriliBossEntrance (storm)
+	if kind == "Bench" or kind == "Storm" or kind == "Cosmos" then
+		return -- Claude: drawn by UdinAnimation (bench), LiriliBossEntrance (storm), SaturnitaEntrance (cosmos)
 	end
 	seen[enemy] = true
 

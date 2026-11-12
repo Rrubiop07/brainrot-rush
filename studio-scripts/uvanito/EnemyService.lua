@@ -183,6 +183,11 @@ function EnemyService.SpawnWave(arena, participants, count, roundId, waveNumber,
 				require(script.Parent:WaitForChild("UdinBehavior")).Bind(enemy, participants, wave)
 				return
 			end
+			-- Claude: La Vaca Saturno Saturnita (wave 25 boss) throws rocks off her ring.
+			if enemy:GetAttribute("Behavior") == "SaturnitaRocks" then
+				require(script.Parent:WaitForChild("SaturnitaBehavior")).Bind(enemy, participants, wave)
+				return
+			end
 			task.spawn(function()
 				local path = PathfindingService:CreatePath({
 					AgentRadius = enemy:GetAttribute("AgentRadius") or 2.2,
