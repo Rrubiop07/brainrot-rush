@@ -1,4 +1,4 @@
--- Crocodilo behaviour, added by Claude (Nov 2026).
+-- Crocodilo behaviour, added by Claude (Nov 2026). Obstacle awareness + roaming added Nov 2026 (Claude).
 -- Server-authoritative: chases the nearest match player fast (WalkSpeed 14), bites at close range, and every
 -- DanceEvery seconds of chasing stops for DanceSeconds to dance (6 side steps, arms out like a DJ).
 -- Same contract as the other brainrots: Bind(enemy, participants, wave) from EnemyService. The client
@@ -49,6 +49,9 @@ function Behavior.Bind(enemy, participants, wave)
 	local biteTarget, biteDone = nil, false
 	local danceOrigin, danceRight = nil, nil
 	local nodes, nodeIndex, nextPath, pathPending = nil, 2, 0, false
+	-- Claude: obstacle awareness / roaming (detour heading held briefly; stuck check every 1.5 s).
+	local detourHeading, detourUntil = nil, 0
+	local progressPos, progressAt, stuckUntil = root.Position, os.clock(), 0
 	local connection, deadConnection, healthConnection, destroyConnection
 	local deadHandled = false
 
@@ -59,6 +62,8 @@ function Behavior.Bind(enemy, participants, wave)
 		enemy:SetAttribute("StateStartedAt", workspace:GetServerTimeNow())
 		if value ~= "Seeking" then
 			enemy:SetAttribute("MotionSpeed", 0)
+		else
+			progressPos, progressAt = root.Position, os.clock()
 		end
 	end
 
@@ -144,6 +149,60 @@ function Behavior.Bind(enemy, participants, wave)
 				end
 			end
 		end)
+	end
+
+	-- Claude: look around before giving up. Sweep his body along ten headings fanned around the way he
+	-- wants to go, and pick the clear one that keeps closest to that way (sticking with the last pick for
+	-- a moment so he doesn't jitter). He keeps his own chase speed; this only stops him freezing in place.
+	local function sweep(heading, distance)
+		local frame = CFrame.lookAt(root.Position, root.Position + heading) * CFrame.new(0, 0.9, 0)
+		return workspace:Blockcast(frame, Vector3.new(2.6, 4.2, 2.4), heading * distance, params())
+	end
+	local function roamHeading(goal)
+		local now = os.clock()
+		if
+			detourHeading
+			and now < detourUntil
+			and not sweep(detourHeading, 3)
+			and groundBelow(root.Position + detourHeading * 3, STEP_HEIGHT)
+		then
+			return detourHeading
+		end
+		local towards = unit(flat(goal - root.Position), direction)
+		local best, bestScore
+		for _, degrees in { 0, 35, -35, 70, -70, 100, -100, 135, -135, 180 } do
+			local heading = CFrame.Angles(0, math.rad(degrees), 0) * towards
+			local hit = sweep(heading, 5)
+			local travel = if hit then math.max(0, hit.Distance - 0.2) else 5
+			if travel >= 1 and groundBelow(root.Position + heading * travel, STEP_HEIGHT) then
+				local score = heading:Dot(towards) * 2 + travel * 0.3 + heading:Dot(detourHeading or direction) * 0.8
+				if not bestScore or score > bestScore then
+					best, bestScore = heading, score
+				end
+			end
+		end
+		detourHeading = best
+		detourUntil = now + 0.8
+		return best
+	end
+	local function tryStep(heading, distance)
+		if distance < 0.01 then
+			return false
+		end
+		-- sweep along the step direction itself (not the way he faces) and slide up to anything in the way
+		local hit = sweep(heading, distance)
+		if hit then
+			distance = hit.Distance - 0.05
+			if distance < 0.05 then
+				return false
+			end
+		end
+		local grounded = groundBelow(root.Position + heading * distance, STEP_HEIGHT)
+		if not grounded then
+			return false
+		end
+		place(grounded, heading)
+		return true
 	end
 
 	-- Health bar, same look as the other brainrots.
@@ -266,7 +325,10 @@ function Behavior.Bind(enemy, participants, wave)
 				return
 			end
 			local destination
-			if visible and not blocked(unit(diff, direction) * math.min(diff.Magnitude, 3)) then
+			local now = os.clock()
+			if now < stuckUntil then
+				destination = nil -- Claude: just got stuck; roam around the obstacle for a moment
+			elseif visible and not blocked(unit(diff, direction) * math.min(diff.Magnitude, 3)) then
 				destination = targetPos
 				nodes = nil
 			else
@@ -278,29 +340,42 @@ function Behavior.Bind(enemy, participants, wave)
 					destination = nodes[nodeIndex] and nodes[nodeIndex].Position
 				end
 			end
+			local step = walkSpeed * dt
+			local moved = false
 			if destination then
 				local d = flat(destination - root.Position)
 				-- Stop just short of the target instead of walking into them.
 				local reach = if destination == targetPos then math.max(0, d.Magnitude - attackRange * 0.7) else d.Magnitude
 				local v = unit(d, direction)
-				local delta = v * math.min(reach, walkSpeed * dt)
-				if delta.Magnitude < 0.01 then
+				if math.min(reach, step) < 0.01 then
 					place(root.Position, d)
 					enemy:SetAttribute("MotionSpeed", 0)
-				elseif blocked(delta) then
-					requestPath(target)
-					enemy:SetAttribute("MotionSpeed", 0)
-				else
-					local grounded = groundBelow(root.Position + delta, STEP_HEIGHT)
-					if grounded then
-						place(grounded, v)
-						enemy:SetAttribute("MotionSpeed", walkSpeed)
-					else
-						enemy:SetAttribute("MotionSpeed", 0)
-					end
+					progressPos, progressAt = root.Position, now
+					return
 				end
-			else
-				enemy:SetAttribute("MotionSpeed", 0)
+				moved = tryStep(v, math.min(reach, step))
+				if not moved then
+					nodes = nil
+					requestPath(target)
+				end
+			end
+			-- Claude: no clear way (blocked, no path yet, or stuck): roam toward the player around obstacles.
+			if not moved then
+				local heading = roamHeading(targetPos)
+				if heading then
+					moved = tryStep(heading, step)
+				end
+			end
+			enemy:SetAttribute("MotionSpeed", if moved then walkSpeed else 0)
+			-- Claude: barely moved in 1.5 s while chasing → stuck; drop the path and roam for 1.2 s.
+			if now - progressAt > 1.5 then
+				if flat(root.Position - progressPos).Magnitude < 2 then
+					nodes = nil
+					nextPath = 0
+					detourHeading = nil
+					stuckUntil = now + 1.2
+				end
+				progressPos, progressAt = root.Position, now
 			end
 		elseif state == "Biting" then
 			if not biteDone and age >= BITE_HIT_AT then
