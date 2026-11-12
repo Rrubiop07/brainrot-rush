@@ -3,6 +3,9 @@
 local Tags = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+-- Claude (Nov 2026): the clock's centre never goes below this height above his root (his legs end ~0.6 above it).
+local CLOCK_MIN_HEIGHT = 3.4
 local rigs, pending = {}, {}
 local names =
 	{ "Body", "Neck", "BackHip", "FrontHip", "LeftEar", "RightEar", "Trunk1", "Trunk2", "Trunk3", "Trunk4", "Clock" }
@@ -176,16 +179,45 @@ RunService.PreSimulation:Connect(function(dt)
 				math.sin(r.time * 1.1 + i * 0.5) * 0.055 + wind * 0.035
 			)
 		end
-		local theta = r.time * 0.55
+		-- Claude (Nov 2026, user request): the clock circles him both ways (it slows, turns round and speeds up
+		-- again) on a slowly tilting path that dips and rises, but never down by his legs, and its face always
+		-- turns toward the player he is targeting (LockTargetId; the nearest player until he has locked on).
+		r.theta = (r.theta or 0) + dt * (0.85 * math.cos(r.time * 0.45) + 0.35 * math.sin(r.time * 1.1))
+		local theta = r.theta
 		local radius = model:GetAttribute("ClockOrbitRadius") or 7.8
 		local lockAge = r.time - r.ringAt
 		local shake = math.clamp(1 - lockAge / 1.10, 0, 1)
 		local wobble = math.sin(lockAge * 52) * shake
-		j.Clock.Transform = CFrame.new(
-			math.cos(theta) * radius + wobble * 0.30,
-			3.2 * model:GetScale() + math.sin(r.time * 2) * 0.25,
-			math.sin(theta) * radius
-		) * CFrame.Angles(wobble * 0.28, -theta, math.sin(lockAge * 64) * 0.52 * shake)
+		local tiltAxis = Vector3.new(math.cos(r.time * 0.31), 0, math.sin(r.time * 0.31))
+		local orbit = CFrame.fromAxisAngle(tiltAxis, 0.55 * math.sin(r.time * 0.37))
+			* Vector3.new(math.cos(theta) * radius, 0, math.sin(theta) * radius)
+		local height = 3.2 * model:GetScale() + 2.6 + orbit.Y + 1.4 * math.sin(2 * theta + r.time * 0.4) + math.sin(r.time * 2) * 0.25
+		height = CLOCK_MIN_HEIGHT + math.log(1 + math.exp(1.5 * (height - CLOCK_MIN_HEIGHT))) / 1.5 -- soft floor
+		local clockAt = r.root.CFrame * Vector3.new(orbit.X + wobble * 0.30, height, orbit.Z)
+		local targetAt
+		local lockedId = model:GetAttribute("LockTargetId")
+		local locked = lockedId and lockedId ~= 0 and Players:GetPlayerByUserId(lockedId)
+		local lockedRoot = locked and locked.Character and locked.Character:FindFirstChild("HumanoidRootPart")
+		if lockedRoot then
+			targetAt = lockedRoot.Position
+		else
+			local best
+			for _, p in Players:GetPlayers() do
+				local pr = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+				if pr and (not best or (pr.Position - r.root.Position).Magnitude < (best - r.root.Position).Magnitude) then
+					best = pr.Position
+				end
+			end
+			targetAt = best or (clockAt + r.root.CFrame.LookVector)
+		end
+		local facing = targetAt - clockAt
+		if facing.Magnitude < 0.1 then
+			facing = r.root.CFrame.LookVector
+		end
+		-- the clock face points along ClockCore's +X, hence the quarter turn
+		local clockFrame = CFrame.lookAt(clockAt, clockAt + facing) * CFrame.Angles(0, math.pi / 2, 0)
+			* CFrame.Angles(math.sin(lockAge * 64) * 0.4 * shake, 0, wobble * 0.2)
+		j.Clock.Transform = (r.root.CFrame * j.Clock.C0):Inverse() * clockFrame * j.Clock.C1
 		if state == "Stomp" then
 			local started = model:GetAttribute("StateStartedAt")
 			if started ~= r.lastStomp then

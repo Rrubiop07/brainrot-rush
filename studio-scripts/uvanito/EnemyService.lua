@@ -12,6 +12,14 @@ local Uvanito = require(script.Parent:WaitForChild("UvanitoBehavior"))
 local Rimbombo = require(script.Parent:WaitForChild("RimbomboBehavior"))
 local Lirili = require(script.Parent:WaitForChild("LiriliBehavior"))
 local WaveConfig = require(script.Parent:WaitForChild("BrainrotWaveConfig"))
+-- Claude: bosses spawn at the most open spot of the map (scanned in the background, cached per map).
+local BossSpawnPoint = require(script.Parent:WaitForChild("BossSpawnPoint"))
+task.defer(function()
+	local arena = workspace:FindFirstChild("ArenaFloor")
+	if arena then
+		BossSpawnPoint.Warm(arena)
+	end
+end)
 
 local function flatDistance(a, b)
 	local delta = a - b
@@ -85,6 +93,12 @@ function EnemyService.SpawnWave(arena, participants, count, roundId, waveNumber,
 			enemy:PivotTo(
 				arena.CFrame * CFrame.new(math.sin(angle) * radius, arena.Size.Y / 2 + 5, -math.cos(angle) * radius)
 			)
+		end
+		if bossStats then
+			local open = BossSpawnPoint.Get(arena)
+			if open then
+				enemy:PivotTo(open + Vector3.new(0, 5, 0))
+			end
 		end
 		local spawnFrame = enemy:GetPivot()
 		local groundParams = RaycastParams.new()
