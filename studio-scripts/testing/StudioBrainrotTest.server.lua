@@ -124,8 +124,81 @@ local function buildArea()
 	return area, pad
 end
 
+-- Claude (Nov 2026): "Immunity" button. A hidden ForceField blocks TakeDamage hits, and a health
+-- guard puts health straight back for damage that sets Health directly. Re-applied after respawn.
+local function applyImmunity(player)
+	local char = player.Character
+	local h = char and char:FindFirstChildOfClass("Humanoid")
+	if not h then
+		return
+	end
+	local on = player:GetAttribute("StudioImmune") == true
+	local field = char:FindFirstChild("StudioImmunity")
+	if on and not field then
+		field = Instance.new("ForceField")
+		field.Name = "StudioImmunity"
+		field.Visible = false
+		field.Parent = char
+		h.Health = h.MaxHealth
+	elseif not on and field then
+		field:Destroy()
+	end
+end
+
+local function watchCharacter(player, char)
+	local h = char:WaitForChild("Humanoid", 10)
+	if not h then
+		return
+	end
+	applyImmunity(player)
+	h.HealthChanged:Connect(function(health)
+		if player:GetAttribute("StudioImmune") == true and health > 0 and health < h.MaxHealth then
+			h.Health = h.MaxHealth
+		end
+	end)
+end
+
+local function watchPlayer(player)
+	player.CharacterAdded:Connect(function(char)
+		watchCharacter(player, char)
+	end)
+	if player.Character then
+		task.spawn(watchCharacter, player, player.Character)
+	end
+end
+Players.PlayerAdded:Connect(watchPlayer)
+for _, player in Players:GetPlayers() do
+	watchPlayer(player)
+end
+
+-- Claude (Nov 2026): "Skip to Wave" button. Hands the wave number to RoundManager, which starts
+-- the match right away (or ends the current wave) and jumps to it.
+local MAX_WAVES = require(script.Parent:WaitForChild("BrainrotWaveConfig")).MaxWaves
+RS:SetAttribute("StudioWaveCount", MAX_WAVES)
+
+local function skipToWave(player, wave)
+	local n = tonumber(wave)
+	if not n or n ~= n then
+		return
+	end
+	n = math.clamp(math.floor(n), 1, MAX_WAVES)
+	if session then
+		endTest() -- the brainrot test pauses the round loop; turn it back on first
+	end
+	if player:GetAttribute("AFK") == true then
+		player:SetAttribute("AFK", false)
+	end
+	manager:SetAttribute("StudioJumpToWave", n)
+	print("[Studio] Skipping to wave", n)
+end
+
 remote.OnServerEvent:Connect(function(player, action, kind)
-	if action ~= "Spawn" and action ~= "End" then
+	if action == "Immune" then
+		player:SetAttribute("StudioImmune", not (player:GetAttribute("StudioImmune") == true))
+		applyImmunity(player)
+		return
+	end
+	if action ~= "Spawn" and action ~= "End" and action ~= "Wave" then
 		return
 	end
 	local now = os.clock()
@@ -135,6 +208,10 @@ remote.OnServerEvent:Connect(function(player, action, kind)
 	cooldown[player] = now
 	if action == "End" then
 		endTest()
+		return
+	end
+	if action == "Wave" then
+		skipToWave(player, kind)
 		return
 	end
 

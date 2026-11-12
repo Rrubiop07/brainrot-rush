@@ -109,12 +109,29 @@ local function removeTestWeapons(container)
 	end
 end
 
+-- Claude (Nov 2026): Studio "Skip to Wave" button. ServerScriptService.StudioBrainrotTest sets the
+-- StudioJumpToWave attribute on this script; the loop below jumps to that wave. Studio only.
+local function jumpPending()
+	return game:GetService("RunService"):IsStudio() and script:GetAttribute("StudioJumpToWave") ~= nil
+end
+local function takeJump()
+	if not jumpPending() then
+		return nil
+	end
+	local n = script:GetAttribute("StudioJumpToWave")
+	script:SetAttribute("StudioJumpToWave", nil)
+	return math.clamp(math.floor(tonumber(n) or 1), 1, WaveConfig.MaxWaves)
+end
+
 local function prepareWave(participants, waveNumber, enemyCount)
 	status:SetAttribute("WaveNumber", waveNumber)
 	status:SetAttribute("WaveCount", WaveConfig.MaxWaves)
 	status:SetAttribute("EnemiesTotal", enemyCount)
 	status:SetAttribute("Phase", waveNumber == 1 and "Preparation" or "WaveBreak")
 	for seconds = ARENA_PREPARATION, 1, -1 do
+		if jumpPending() then -- Claude: Studio Skip to Wave
+			return true
+		end
 		if survivorCount(participants) == 0 then
 			status:SetAttribute("SecondsRemaining", 0)
 			return false
@@ -141,6 +158,9 @@ while true do
 	until #readyPlayers() > 0
 	status:SetAttribute("Phase", "Intermission")
 	for seconds = INTERMISSION, 1, -1 do
+		if jumpPending() then -- Claude: Studio Skip to Wave starts the match right away
+			break
+		end
 		status.Value = "Match starts in " .. seconds .. " seconds"
 		status:SetAttribute("SecondsRemaining", seconds)
 		task.wait(1)
@@ -166,9 +186,16 @@ while true do
 
 	if next(participants) then
 		local roundWon = true
-		for waveNumber = 1, WaveConfig.MaxWaves do
+		-- Claude: was `for waveNumber = 1, MaxWaves`; a while loop so Studio Skip to Wave can jump.
+		local waveNumber = takeJump() or 1
+		while waveNumber <= WaveConfig.MaxWaves do
 			local enemyCount = WaveConfig.Count(waveNumber)
-			if not prepareWave(participants, waveNumber, enemyCount) then
+			local prepared = prepareWave(participants, waveNumber, enemyCount)
+			if jumpPending() then
+				waveNumber = takeJump()
+				continue
+			end
+			if not prepared then
 				roundWon = false
 				break
 			end
@@ -182,8 +209,13 @@ while true do
 				end
 			end
 			print("[Brainrot Rush] Wave", waveNumber, "started with", enemyCount, "total enemies")
-			while wave.Remaining > 0 and survivorCount(participants) > 0 do
+			while wave.Remaining > 0 and survivorCount(participants) > 0 and not jumpPending() do
 				task.wait(0.2)
+			end
+			if jumpPending() then -- Claude: Studio Skip to Wave removes this wave's enemies and jumps
+				wave:Destroy()
+				waveNumber = takeJump()
+				continue
 			end
 			local cleared = wave.Remaining == 0 and survivorCount(participants) > 0
 			wave:Destroy()
@@ -194,6 +226,7 @@ while true do
 			status.Value = "WAVE " .. waveNumber .. " CLEARED"
 			status:SetAttribute("Phase", "WaveCleared")
 			print("[Brainrot Rush] Wave", waveNumber, "cleared")
+			waveNumber += 1
 		end
 
 		status.Value = roundWon and "ALL WAVES CLEARED" or "GAME OVER"

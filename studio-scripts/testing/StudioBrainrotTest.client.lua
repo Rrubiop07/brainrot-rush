@@ -33,8 +33,11 @@ local function button(text, y, color)
 end
 
 local open = button("Test Brainrots", 115, Color3.fromRGB(100, 45, 130))
-local respawn = button("Respawn", 153, Color3.fromRGB(73, 104, 43))
-local stop = button("End Test", 191, Color3.fromRGB(65, 65, 70))
+-- Claude (Nov 2026): Skip to Wave and Immunity buttons, under Test Brainrots.
+local waveButton = button("Skip to Wave", 153, Color3.fromRGB(45, 80, 140))
+local immuneButton = button("Immunity: OFF", 191, Color3.fromRGB(65, 65, 70))
+local respawn = button("Respawn", 229, Color3.fromRGB(73, 104, 43))
+local stop = button("End Test", 267, Color3.fromRGB(65, 65, 70))
 
 -- Folder-style list that drops down to the left of the button.
 local menu = Instance.new("Frame")
@@ -92,6 +95,105 @@ local function rebuildMenu()
 	end
 end
 
+-- Claude: the wave picker drops down to the left of Skip to Wave: type a number or tap a quick pick.
+local waveMenu = Instance.new("Frame")
+waveMenu.Name = "WaveMenu"
+waveMenu.AnchorPoint = Vector2.new(1, 0)
+waveMenu.Position = UDim2.new(1, -175, 0, 153)
+waveMenu.Size = UDim2.fromOffset(190, 0)
+waveMenu.AutomaticSize = Enum.AutomaticSize.Y
+waveMenu.BackgroundColor3 = Color3.fromRGB(26, 32, 44)
+waveMenu.BackgroundTransparency = 0.1
+waveMenu.Visible = false
+waveMenu.Parent = gui
+Instance.new("UICorner", waveMenu).CornerRadius = UDim.new(0, 8)
+local wavePad = padding:Clone()
+wavePad.Parent = waveMenu
+local waveLayout = layout:Clone()
+waveLayout.Parent = waveMenu
+
+local row = Instance.new("Frame")
+row.LayoutOrder = 1
+row.Size = UDim2.new(1, 0, 0, 30)
+row.BackgroundTransparency = 1
+row.Parent = waveMenu
+local waveBox = Instance.new("TextBox")
+waveBox.Name = "WaveNumber"
+waveBox.Size = UDim2.new(1, -64, 1, 0)
+waveBox.PlaceholderText = "Wave #"
+waveBox.Text = ""
+waveBox.ClearTextOnFocus = false
+style(waveBox, Color3.fromRGB(50, 58, 75))
+waveBox.Parent = row
+local go = Instance.new("TextButton")
+go.Name = "Go"
+go.AnchorPoint = Vector2.new(1, 0)
+go.Position = UDim2.fromScale(1, 0)
+go.Size = UDim2.new(0, 58, 1, 0)
+go.Text = "Go"
+style(go, Color3.fromRGB(45, 120, 70))
+go.Parent = row
+
+local function goToWave(n)
+	n = tonumber(n)
+	if not n then
+		waveBox.Text = ""
+		waveBox.PlaceholderText = "Type a number"
+		return
+	end
+	local max = RS:GetAttribute("StudioWaveCount") or 1000
+	n = math.clamp(math.floor(n), 1, max)
+	waveMenu.Visible = false
+	remote:FireServer("Wave", n)
+end
+go.Activated:Connect(function()
+	goToWave(waveBox.Text)
+end)
+waveBox.FocusLost:Connect(function(enter)
+	if enter then
+		goToWave(waveBox.Text)
+	end
+end)
+
+local picks = Instance.new("Frame")
+picks.LayoutOrder = 2
+picks.Size = UDim2.new(1, 0, 0, 0)
+picks.AutomaticSize = Enum.AutomaticSize.Y
+picks.BackgroundTransparency = 1
+picks.Parent = waveMenu
+local grid = Instance.new("UIGridLayout")
+grid.CellSize = UDim2.fromOffset(41, 28)
+grid.CellPadding = UDim2.fromOffset(4, 4)
+grid.SortOrder = Enum.SortOrder.LayoutOrder
+grid.Parent = picks
+for i, n in { 1, 2, 3, 5, 10, 15, 20, 25, 30, 50, 75, 100 } do
+	local b = Instance.new("TextButton")
+	b.LayoutOrder = i
+	b.Text = tostring(n)
+	style(b, Color3.fromRGB(55, 70, 105))
+	b.Activated:Connect(function()
+		goToWave(n)
+	end)
+	b.Parent = picks
+end
+
+waveButton.Activated:Connect(function()
+	menu.Visible = false
+	waveMenu.Visible = not waveMenu.Visible
+end)
+
+local player = game:GetService("Players").LocalPlayer
+local function refreshImmune()
+	local on = player:GetAttribute("StudioImmune") == true
+	immuneButton.Text = on and "Immunity: ON" or "Immunity: OFF"
+	immuneButton.BackgroundColor3 = on and Color3.fromRGB(200, 150, 30) or Color3.fromRGB(65, 65, 70)
+end
+immuneButton.Activated:Connect(function()
+	remote:FireServer("Immune")
+end)
+player:GetAttributeChangedSignal("StudioImmune"):Connect(refreshImmune)
+refreshImmune()
+
 local function refresh()
 	local active = RS:GetAttribute("StudioBrainrotTesting") == true
 	local kind = RS:GetAttribute("StudioEnemyTestKind")
@@ -100,6 +202,7 @@ local function refresh()
 end
 
 open.Activated:Connect(function()
+	waveMenu.Visible = false
 	menu.Visible = not menu.Visible
 end)
 respawn.Activated:Connect(function()
