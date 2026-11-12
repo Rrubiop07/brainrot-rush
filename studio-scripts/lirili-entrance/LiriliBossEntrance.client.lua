@@ -18,8 +18,8 @@ local KIND = "Storm"
 -- (user: 10 second countdown, starting with just wind and building up gradually)
 local COUNTDOWN = 10 -- 10 → 0
 local STAGE_GUST = 0 -- 10 left: just wind, curving round the spawn point
-local STAGE_STREAKS = 3 -- 7 left: stronger wind, more streaks
-local STAGE_SAND = 5 -- 5 left: sand starts drifting sideways, bending into the spiral
+local STAGE_STREAKS = 1 -- 9 left: stronger wind, more streaks
+local STAGE_SAND = 2 -- 8 left: (user: shorter wind-only start) sand starts blowing in sideways and circling
 local STAGE_HAZE = 6.5 -- sand begins to blow across the screen
 local STAGE_RUSH = 8.5 -- 1.5 left: heavy rush, tight spiral, the screen nearly full of sand
 local TORNADO_FULL = 10.6 -- 0: sand pulled in and up into a tornado that covers him
@@ -354,14 +354,15 @@ local function updateStorm(c, t, dt)
 
 	-- Sand grains --------------------------------------------------------------
 	-- none while it's just wind, then more and more sand until every grain is flying
-	local grainCount = math.floor(GRAINS * math.clamp((t - STAGE_SAND) / (STAGE_RUSH - STAGE_SAND + 0.5), 0, 1) ^ 1.3)
+	local grainCount = math.floor(GRAINS * math.clamp((t - STAGE_SAND) / (STAGE_RUSH - STAGE_SAND + 0.5), 0, 1) ^ 1.1)
 	local rush = ramp(t, STAGE_RUSH, 0.3)
-	-- Claude (user: floor sand too fast): calmer drift that speeds up smoothly with the countdown. Each grain
-	-- steps along its spiral every frame, so changing speed never makes it jump.
+	-- Claude (user): each grain blows in sideways from the windy side, then keeps circling the spawn point
+	-- (never vanishing into the middle) on a ring that tightens and speeds up smoothly until it becomes the
+	-- tornado at 0. Grains step along every frame, so speed changes never make them jump.
 	local build = math.clamp((t - STAGE_SAND) / (COUNTDOWN - STAGE_SAND), 0, 1)
-	local k = 0.1 + 0.12 * build -- how fast they drift inward (the spiral tightens toward 0)
-	local w = 0.26 + 0.22 * build -- how fast they swing round
-	local speed = 0.7 + 0.45 * build
+	local ringRadius = 30 + (TORNADO_BASE_RADIUS + 3 - 30) * build -- where the sand circles
+	local swirl = 7 + 10 * build -- studs per second around the circle
+	local settle = 0.45 + 0.5 * build -- how quickly a grain closes in on its circle
 	for _, g in c.grains do
 		local p = g.part
 		if t < COUNTDOWN then
@@ -370,19 +371,18 @@ local function updateStorm(c, t, dt)
 				continue
 			end
 			if not g.r then
-				g.r, g.theta = g.r0 * math.exp(-0.1 * g.s), g.theta0 + 0.26 * g.s
+				-- first time it shows: far out on the windy side
+				g.r, g.theta, g.s = g.r0, g.theta0, 0
+				g.band = c.rng:NextNumber(0.65, 1.35)
 			end
-			g.s += dt * speed
-			g.r -= g.r * k * dt * speed
-			g.theta += w * dt * speed
-			if g.r < 2.2 then
-				newGrain(c.rng, c, g, t)
-				g.r, g.theta = g.r0, g.theta0
-			end
+			g.s += dt
+			local goal = ringRadius * g.band
+			g.r += (goal - g.r) * (1 - math.exp(-settle * dt))
+			g.theta += swirl / math.max(g.r, 4) * dt
 			local r = g.r
 			local offset = Vector3.new(math.cos(g.theta) * r, 0, math.sin(g.theta) * r)
 			-- sand gets swept up into the air as it nears the spawn point, more and higher as the storm builds
-			local near = 1 - r / g.r0
+			local near = math.clamp(1 - r / g.r0, 0, 1)
 			local lift = near * (1.2 + 2.5 * build) + g.air * (0.8 + 7 * build) * near
 			local pos = c.origin + offset + Vector3.new(0, g.h0 + lift + math.sin(t * 2.2 + g.order) * 0.2, 0)
 			g.last = pos
