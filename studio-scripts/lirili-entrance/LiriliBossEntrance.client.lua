@@ -361,8 +361,8 @@ local function updateStorm(c, t, dt)
 	-- tornado at 0. Grains step along every frame, so speed changes never make them jump.
 	local build = math.clamp((t - STAGE_SAND) / (COUNTDOWN - STAGE_SAND), 0, 1)
 	local ringRadius = 30 + (TORNADO_BASE_RADIUS + 3 - 30) * build -- where the sand circles
-	local swirl = 7 + 10 * build -- studs per second around the circle
-	local settle = 0.45 + 0.5 * build -- how quickly a grain closes in on its circle
+	local swirl = 10 + 14 * build -- studs per second around the circle (user: a bit faster, smoother)
+	local settle = 0.6 + 0.6 * build -- how quickly a grain closes in on its circle
 	for _, g in c.grains do
 		local p = g.part
 		if t < COUNTDOWN then
