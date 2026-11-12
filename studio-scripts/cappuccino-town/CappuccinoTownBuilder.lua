@@ -70,6 +70,16 @@ local function deco(p)
 	return p
 end
 
+-- Claude (Nov 2026): an invisible, flat walking surface laid over planks or flagstones so feet don't
+-- dip into the gaps between them while running. The visible pieces are unchanged.
+local function smoothFloor(parent, name, x0, x1, z0, z1, top)
+	local p = part(parent, name, Vector3.new(x1 - x0, 0.4, z1 - z0), CFrame.new((x0 + x1) / 2, top - 0.2, (z0 + z1) / 2), Color3.new())
+	p.Transparency = 1
+	p.CanTouch = false
+	p.CastShadow = false
+	return p
+end
+
 local function folder(parent, name)
 	local f = Instance.new("Model")
 	f.Name = name
@@ -85,6 +95,7 @@ local function plankRun(parent, cx, half, zA, zB, colors, seed, kerbs)
 	local m = folder(parent, "PlankRun")
 	local length = zA - zB
 	part(m, "PlankBase", Vector3.new(half * 2, 0.4, length), CFrame.new(cx, 0.2, (zA + zB) / 2), C.plankGap, Enum.Material.Wood)
+	smoothFloor(m, "SmoothFloor", cx - half, cx + half, zB, zA, 0.725) -- level with the plank tops
 	local rng = Random.new(seed)
 	local plankWidth = 1.85
 	local i = 0
@@ -923,8 +934,9 @@ local OUTER_EAST = {
 -- spawned into it and Lirili got stuck on it). Clear terrain inside the walls; the hills outside stay.
 local function clearTerrainInside()
 	local terrain = workspace.Terrain
-	terrain:FillRegion(Region3.new(Vector3.new(2412, 0, -152), Vector3.new(2588, 64, 192)):ExpandToGrid(4), 4, Enum.Material.Air)
-	terrain:FillRegion(Region3.new(Vector3.new(2412, -4, -148), Vector3.new(2588, 0, -96)):ExpandToGrid(4), 4, Enum.Material.Air)
+	-- Claude: from y -4, so the terrain surface sits hidden under TownGround instead of at exactly
+	-- its height (two surfaces at the same height flicker while the camera moves).
+	terrain:FillRegion(Region3.new(Vector3.new(2412, -4, -152), Vector3.new(2588, 64, 192)):ExpandToGrid(4), 4, Enum.Material.Air)
 end
 
 function Builder.Build()
@@ -953,6 +965,9 @@ function Builder.Build()
 		part(f, "TownGround", Vector3.new(380, 2, 440), CFrame.new(CENTER_X, -1, 10), rgb(58, 50, 44), Enum.Material.Ground)
 		buildWalkways(f)
 		buildCourtyard(f)
+		-- Claude: level with the flagstone tops; 2 studs wider each side so it also bridges the
+		-- dip between the courtyard and the side plank runs.
+		smoothFloor(f, "CourtSmoothFloor", COURT.x0 - 2, COURT.x1 + 2, COURT.z0, COURT.z1, 0.85)
 	end)
 	section("Walls", buildWalls)
 	section("ShrineAndMoon", buildShrineAndMoon)
