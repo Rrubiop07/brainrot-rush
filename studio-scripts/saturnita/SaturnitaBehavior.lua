@@ -60,18 +60,9 @@ local function playDeath(enemy)
 			p.CanTouch = false
 		end
 	end
-	-- the client topples her backwards and lets the ring fall; fade out after a few seconds
-	task.delay(5, function()
-		if not enemy.Parent then
-			return
-		end
-		for _, p in enemy:GetDescendants() do
-			if p:IsA("BasePart") and p.Transparency < 1 then
-				TweenService:Create(p, TweenInfo.new(1.2), { Transparency = 1 }):Play()
-			end
-		end
-	end)
-	Debris:AddItem(enemy, 7)
+	-- Claude: the client floats her up, swells her into a glowing star and blows her up at 2.4 s
+	-- (SaturnitaClient); the server just removes the leftover model a little after that.
+	Debris:AddItem(enemy, 4.5)
 end
 
 function Behavior.Bind(enemy, participants, wave)

@@ -21,6 +21,166 @@ local function ease(t)
 	return t * t * (3 - 2 * t)
 end
 
+---------------------------------------------------------------------------------------------------
+-- Star death (Claude, user request): she swells and glows white like a star, then blows up into a flash,
+-- a shockwave ring and sparks flying outward.
+
+local STAR_WHITE = Color3.fromRGB(255, 248, 214)
+local BOOM_SOUND = "rbxassetid://9125484511" -- "Deep Hits Big Reverberant Booms Rumbling Tail (SFX)", Pro Sound Effects
+local EXPLODE_AT = 2.4 -- seconds after she dies
+local SPARK_COLORS = { STAR_WHITE, Color3.fromRGB(255, 200, 90), Color3.fromRGB(255, 140, 60), Color3.fromRGB(170, 200, 255) }
+local DISC = CFrame.Angles(0, 0, math.pi / 2)
+local deathFolder = Instance.new("Folder")
+deathFolder.Name = "SaturnitaDeathEffects"
+deathFolder.Parent = workspace
+local bursts = {}
+local spawnDeathMeteors -- set further down, next to the rock code it uses
+
+local function fxPart(name, size, color, shape)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Color = color
+	p.Material = Enum.Material.Neon
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	if shape then
+		p.Shape = shape
+	end
+	p.Parent = deathFolder
+	return p
+end
+
+local function explode(center, scale)
+	local rng = Random.new()
+	local b = { start = os.clock(), center = center, scale = scale, sparks = {} }
+	b.flash = fxPart("StarFlash", Vector3.one * 8, STAR_WHITE, Enum.PartType.Ball)
+	b.wave = fxPart("StarWave", Vector3.new(0.6, 4, 4), Color3.fromRGB(255, 214, 150), Enum.PartType.Cylinder)
+	for i = 1, 90 do
+		local spark = fxPart("StarSpark", Vector3.new(0.45, 0.45, 1.8), SPARK_COLORS[i % #SPARK_COLORS + 1])
+		table.insert(b.sparks, { part = spark, v = rng:NextUnitVector() * rng:NextNumber(30, 75), life = rng:NextNumber(0.9, 1.7) })
+	end
+	b.holder = fxPart("StarGlitter", Vector3.one * 0.2, STAR_WHITE)
+	b.holder.Transparency = 1
+	b.holder.CFrame = CFrame.new(center)
+	local glitter = Instance.new("ParticleEmitter")
+	glitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	glitter.Color = ColorSequence.new(STAR_WHITE, Color3.fromRGB(255, 170, 80))
+	glitter.LightEmission = 1
+	glitter.Size = NumberSequence.new(1.4, 0.2)
+	glitter.Lifetime = NumberRange.new(0.8, 1.6)
+	glitter.Speed = NumberRange.new(25, 60)
+	glitter.SpreadAngle = Vector2.new(180, 180)
+	glitter.Drag = 1.5
+	glitter.Rate = 0
+	glitter.Parent = b.holder
+	glitter:Emit(160)
+	local boom = Instance.new("Sound")
+	boom.SoundId = BOOM_SOUND
+	boom.Volume = 1
+	boom.RollOffMode = Enum.RollOffMode.InverseTapered
+	boom.RollOffMinDistance = 30
+	boom.RollOffMaxDistance = 400
+	boom.Parent = b.holder
+	boom:Play()
+	table.insert(bursts, b)
+end
+
+RunService.RenderStepped:Connect(function()
+	for i = #bursts, 1, -1 do
+		local b = bursts[i]
+		local t = os.clock() - b.start
+		local f = math.clamp(t / 0.6, 0, 1)
+		b.flash.Size = Vector3.one * (8 + 50 * (1 - (1 - f) ^ 3)) * b.scale
+		b.flash.Transparency = 0.05 + 0.95 * f
+		b.flash.CFrame = CFrame.new(b.center)
+		local wf = math.clamp(t / 0.8, 0, 1)
+		local w = 4 + 90 * (1 - (1 - wf) ^ 2)
+		b.wave.Size = Vector3.new(0.6, w, w)
+		b.wave.Transparency = 0.2 + 0.8 * wf
+		b.wave.CFrame = CFrame.new(b.center) * DISC
+		for _, s in b.sparks do
+			local pos = b.center + s.v * (1 - math.exp(-2 * t)) / 2
+			s.part.CFrame = CFrame.lookAt(pos, pos + s.v)
+			s.part.Transparency = math.clamp(t / s.life, 0, 1)
+		end
+		if t > 2 then
+			for _, s in b.sparks do
+				s.part:Destroy()
+			end
+			b.flash:Destroy()
+			b.wave:Destroy()
+			local holder = b.holder
+			task.delay(4, function()
+				holder:Destroy()
+			end)
+			table.remove(bursts, i)
+		end
+	end
+end)
+
+-- Called every frame while she is dead: swell, whiten and glow, then explode at EXPLODE_AT.
+local function starDeath(model, r, age)
+	local torso = model:FindFirstChild("Torso")
+	if not torso then
+		return
+	end
+	if not r.star then
+		r.star = { parts = {}, scale = 1 }
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
+				table.insert(r.star.parts, { part = p, color = p.Color })
+			end
+		end
+		r.star.glow = fxPart("StarGlow", Vector3.one, STAR_WHITE, Enum.PartType.Ball)
+		r.star.glow.Transparency = 1
+		r.star.light = Instance.new("PointLight")
+		r.star.light.Color = STAR_WHITE
+		r.star.light.Range = 60
+		r.star.light.Brightness = 0
+		r.star.light.Parent = r.star.glow
+	end
+	local st = r.star
+	if st.done then
+		return
+	end
+	local scale = 1 + 0.55 * ease((age - 0.8) / 1.4)
+	if math.abs(scale - st.scale) > 0.004 then
+		model:ScaleTo(scale)
+		st.scale = scale
+	end
+	local bright = ease((age - 0.9) / 1.3)
+	for _, item in st.parts do
+		item.part.Color = item.color:Lerp(STAR_WHITE, bright)
+		if bright > 0.55 then
+			item.part.Material = Enum.Material.Neon
+		end
+	end
+	local pulse = 1 + 0.06 * math.sin(age * 30) * bright
+	st.glow.CFrame = torso.CFrame
+	st.glow.Size = Vector3.one * 10 * scale * (0.9 + 0.5 * bright) * pulse
+	st.glow.Transparency = 1 - 0.55 * bright
+	st.light.Brightness = 12 * bright
+	if age >= EXPLODE_AT then
+		st.done = true
+		local ringRocks = {}
+		for _, item in st.parts do
+			if item.part:GetAttribute("RingRock") then
+				table.insert(ringRocks, item.part.Position)
+			end
+			item.part.LocalTransparencyModifier = 1
+		end
+		explode(torso.Position, scale)
+		if spawnDeathMeteors then
+			spawnDeathMeteors(ringRocks, torso.Position)
+		end
+		st.glow:Destroy()
+	end
+end
+
 local function attach(model)
 	if rigs[model] or pending[model] or not model:IsDescendantOf(workspace) then
 		return
@@ -66,6 +226,9 @@ RunService.PreSimulation:Connect(function(dt)
 	local now = workspace:GetServerTimeNow()
 	for model, r in rigs do
 		if not model:IsDescendantOf(workspace) then
+			if r.star and r.star.glow then
+				r.star.glow:Destroy()
+			end
 			rigs[model] = nil
 			continue
 		end
@@ -83,13 +246,15 @@ RunService.PreSimulation:Connect(function(dt)
 		local neck = CFrame.Angles(math.sin(r.time * 1.4) * 0.05, math.sin(r.time * 0.7) * 0.12, 0)
 		local spinRate = 0.7
 		if state == "Dead" then
-			-- topples over backwards, the ring tipping the other way
-			local k = ease(age / 0.8)
-			body = CFrame.new(0, -1.5 * k, 2 * k) * CFrame.Angles(math.rad(70) * k, 0, math.rad(8) * k)
-			left = CFrame.Angles(math.rad(-40) * k, 0, 0)
-			right = CFrame.Angles(math.rad(-25) * k, 0, 0)
-			spinRate = 0.7 * (1 - k)
-			neck = CFrame.Angles(math.rad(-35) * k, 0, math.rad(15) * k) -- head flops
+			-- Claude (user request): she dies like a star. Floats up turning slowly, legs dangling, the ring
+			-- spinning faster and faster, looking up; starDeath swells her, makes her glow, then blows her up.
+			local rise = ease(age / 1.6)
+			body = CFrame.new(0, 9 * rise + math.sin(r.time * 3) * 0.25 * rise, 0) * CFrame.Angles(0, age * 0.8, 0)
+			left = CFrame.Angles(math.sin(r.time * 2.3) * 0.25 * rise, 0, math.rad(-8) * rise)
+			right = CFrame.Angles(math.sin(r.time * 2.3 + 1.5) * 0.25 * rise, 0, math.rad(8) * rise)
+			spinRate = 0.7 + 9 * ease(age / 2)
+			neck = CFrame.Angles(math.rad(25) * rise, 0, 0)
+			starDeath(model, r, age)
 		elseif state == "Throwing" then
 			-- leans back as the ring whips round, then heaves forward as the rocks fly
 			local back = ease(age / 0.3) * (1 - ease((age - 0.3) / 0.25))
@@ -229,6 +394,93 @@ local function crash(position, rng)
 		holder:Destroy()
 	end)
 end
+
+-- Claude (user request): when she blows up, the rocks on her ring fly out as meteors in every direction.
+-- Half arc down and crash on the floor wherever they land (not aimed at anyone, no damage); the other half
+-- shoot up and away and fade into the sky. Any that hit a wall break apart there.
+local meteors = {}
+spawnDeathMeteors = function(positions, center)
+	local rng = Random.new()
+	for i, from in positions do
+		local out = Vector3.new(from.X - center.X, 0, from.Z - center.Z)
+		out = if out.Magnitude > 0.1 then out.Unit else Vector3.xAxis
+		out = CFrame.Angles(0, rng:NextNumber(-0.5, 0.5), 0) * out
+		local skyward = i % 2 == 0
+		local v = out * rng:NextNumber(25, 55) + Vector3.new(0, if skyward then rng:NextNumber(30, 50) else rng:NextNumber(4, 14), 0)
+		local rock, extras = newRock(rng)
+		rock.CFrame = CFrame.new(from)
+		table.insert(meteors, { rock = rock, extras = extras, pos = from, v = v, gravity = if skyward then 6 else 40, born = os.clock(), skyward = skyward, rng = rng })
+	end
+end
+
+local function removeMeteor(m)
+	m.rock:Destroy()
+	for _, e in m.extras do
+		e.part:Destroy()
+	end
+end
+
+RunService.RenderStepped:Connect(function(dt)
+	if #meteors == 0 then
+		return
+	end
+	dt = math.min(dt, 0.1)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = true
+	local ignore = { folder, deathFolder }
+	for _, name in { "EnemyCorpses", "ActiveEnemies" } do
+		local f = workspace:FindFirstChild(name)
+		if f then
+			table.insert(ignore, f)
+		end
+	end
+	for _, p in game:GetService("Players"):GetPlayers() do
+		if p.Character then
+			table.insert(ignore, p.Character)
+		end
+	end
+	params.FilterDescendantsInstances = ignore
+	for i = #meteors, 1, -1 do
+		local m = meteors[i]
+		local age = os.clock() - m.born
+		m.v -= Vector3.yAxis * m.gravity * dt
+		local step = m.v * dt
+		local hit = workspace:Raycast(m.pos, step, params)
+		local gone = false
+		if hit then
+			-- floor or wall: it breaks apart where it hits
+			crash(hit.Position, m.rng)
+			gone = true
+		else
+			m.pos += step
+			local frame = CFrame.new(m.pos) * CFrame.Angles(age * 5, age * 3.3, age * 4.1)
+			m.rock.CFrame = frame
+			for _, e in m.extras do
+				e.part.CFrame = frame * e.offset
+			end
+			if m.skyward and age > 1.3 then
+				-- up into the sky: fade away
+				local fade = math.clamp((age - 1.3) / 0.8, 0, 1)
+				m.rock.Transparency = fade
+				for _, e in m.extras do
+					e.part.Transparency = fade
+				end
+				for _, d in m.rock:GetDescendants() do
+					if d:IsA("ParticleEmitter") then
+						d.Enabled = false
+					end
+				end
+				gone = fade >= 1
+			end
+			gone = gone or age > 6
+		end
+		if gone then
+			removeMeteor(m)
+			table.remove(meteors, i)
+		end
+	end
+end)
 
 local function onVolley(enemy, rocks, volley)
 	if typeof(rocks) ~= "table" then
