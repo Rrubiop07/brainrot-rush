@@ -3,7 +3,7 @@
 -- whole countdown, a storm that starts as just wind and builds until sand nearly fills the screen, spiralling
 -- into his spawn point, then a tornado that hides him and breaks apart to reveal him. Everything runs from the server's SpawnAt timestamp
 -- (EnemySpawnPresentation, kind "Storm"), so every player sees and hears it at the same moment.
--- The server keeps him hidden and frozen until 11.0 s and starts his normal AI at 11.6 s; nothing here
+-- The server keeps him hidden and frozen until 13.0 s and starts his normal AI at 13.7 s; nothing here
 -- touches his stats, attacks or targeting ring. Wind and shake are visual only: movement is untouched.
 -- If he is removed (round ends during the countdown) every effect and sound is cleared at once.
 local Tags = game:GetService("CollectionService")
@@ -22,11 +22,11 @@ local STAGE_STREAKS = 3 -- 7 left: stronger wind, more streaks
 local STAGE_SAND = 5 -- 5 left: sand starts drifting sideways, bending into the spiral
 local STAGE_HAZE = 6.5 -- sand begins to blow across the screen
 local STAGE_RUSH = 8.5 -- 1.5 left: heavy rush, tight spiral, the screen nearly full of sand
-local TORNADO_FULL = 10.45 -- 0: sand pulled in and up into a tornado that covers him
-local REVEAL = 11.0 -- tornado breaks apart, he is revealed (server reveal is at the same time)
-local BREAK_END = 11.6 -- server releases him here
-local SHAKE_END = 13.0 -- shake fades out after the fight has started
-local LIFETIME = 13.2
+local TORNADO_FULL = 10.6 -- 0: sand pulled in and up into a tornado that covers him
+local REVEAL = 13.0 -- (user: tornado lasts longer) it spins ~2.5 s, then breaks apart and he is revealed
+local BREAK_END = 13.7 -- server releases him here
+local SHAKE_END = 15.2 -- shake fades out after the fight has started
+local LIFETIME = 15.4
 
 -- Sounds. The ring is Lirili's own clock alarm; the wind is a free Pro Sound Effects clip.
 local RING_ID = "rbxassetid://3270235822"
@@ -356,9 +356,12 @@ local function updateStorm(c, t, dt)
 	-- none while it's just wind, then more and more sand until every grain is flying
 	local grainCount = math.floor(GRAINS * math.clamp((t - STAGE_SAND) / (STAGE_RUSH - STAGE_SAND + 0.5), 0, 1) ^ 1.3)
 	local rush = ramp(t, STAGE_RUSH, 0.3)
-	local k = 0.22 + 0.2 * rush -- how fast they fall inward (tighter spiral at 1 left)
-	local w = 0.55 + 0.35 * rush -- how fast they swing round
-	local speed = 1 + 0.9 * rush
+	-- Claude (user: floor sand too fast): calmer drift that speeds up smoothly with the countdown. Each grain
+	-- steps along its spiral every frame, so changing speed never makes it jump.
+	local build = math.clamp((t - STAGE_SAND) / (COUNTDOWN - STAGE_SAND), 0, 1)
+	local k = 0.1 + 0.12 * build -- how fast they drift inward (the spiral tightens toward 0)
+	local w = 0.26 + 0.22 * build -- how fast they swing round
+	local speed = 0.7 + 0.45 * build
 	for _, g in c.grains do
 		local p = g.part
 		if t < COUNTDOWN then
@@ -366,19 +369,25 @@ local function updateStorm(c, t, dt)
 				p.Transparency = 1
 				continue
 			end
-			g.s += dt * speed
-			local offset, r = spiralPoint(c, g.theta0, g.r0, g.s, k, w)
-			if r < 2.2 then
-				newGrain(c.rng, c, g, t)
-				offset, r = spiralPoint(c, g.theta0, g.r0, 0, k, w)
+			if not g.r then
+				g.r, g.theta = g.r0 * math.exp(-0.1 * g.s), g.theta0 + 0.26 * g.s
 			end
-			-- sand gets swept up into the air as it nears the spawn point, more and higher in the rush
+			g.s += dt * speed
+			g.r -= g.r * k * dt * speed
+			g.theta += w * dt * speed
+			if g.r < 2.2 then
+				newGrain(c.rng, c, g, t)
+				g.r, g.theta = g.r0, g.theta0
+			end
+			local r = g.r
+			local offset = Vector3.new(math.cos(g.theta) * r, 0, math.sin(g.theta) * r)
+			-- sand gets swept up into the air as it nears the spawn point, more and higher as the storm builds
 			local near = 1 - r / g.r0
-			local lift = near * (1.2 + 2.5 * rush) + g.air * (0.8 + 7 * rush) * near
-			local pos = c.origin + offset + Vector3.new(0, g.h0 + lift + math.abs(math.sin(t * 7 + g.order)) * 0.25, 0)
+			local lift = near * (1.2 + 2.5 * build) + g.air * (0.8 + 7 * build) * near
+			local pos = c.origin + offset + Vector3.new(0, g.h0 + lift + math.sin(t * 2.2 + g.order) * 0.2, 0)
 			g.last = pos
-			p.Transparency = 0.05 + 0.6 * (1 - ramp(g.s, 0, 0.4))
-			put(p, CFrame.new(pos) * CFrame.Angles(t * g.spin, t * g.spin * 0.7, 0))
+			p.Transparency = 0.05 + 0.95 * (1 - ramp(g.s, 0, 0.6)) -- fades in, so a recycled grain never pops
+			put(p, CFrame.new(pos) * CFrame.Angles(t * g.spin * 0.35, t * g.spin * 0.25, 0))
 		else
 			-- 0: everything airborne is pulled in and up into the tornado, then scatters when it breaks.
 			if not g.pullFrom then
