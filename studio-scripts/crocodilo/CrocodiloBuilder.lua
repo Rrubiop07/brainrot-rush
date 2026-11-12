@@ -197,7 +197,7 @@ function Builder.Build()
 		GroundOffset = 2.5,
 		AgentRadius = 1.8,
 		AgentHeight = 9,
-		WalkSpeed = 16, -- Claude: faster to make up for the longer 3.9 s dance
+		WalkSpeed = 18, -- Claude: faster to make up for the longer 3.9 s dance; 16 -> 18 (user asked for a bit faster)
 		BiteDamage = 10,
 		AttackRange = 4.5,
 		KillXP = 20,
