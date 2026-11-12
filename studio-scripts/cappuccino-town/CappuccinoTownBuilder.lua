@@ -267,7 +267,8 @@ local function stair(house, xStart, dirX, topY, landingW)
 	-- white rail along the stair
 	local midX = xStart + dirX * steps * run / 2
 	local railLen = math.sqrt((steps * run) ^ 2 + topY ^ 2)
-	blk(house, "StairRail", Vector3.new(railLen, 0.25, 0.25), midX, topY / 2 + 1.6, -2.7, C.rail, nil, CFrame.Angles(0, 0, dirX * math.atan2(topY, steps * run)))
+	-- Claude: decoration only, so wide enemies (Lirili) don't catch on rails sticking into the alleys
+	deco(blk(house, "StairRail", Vector3.new(railLen, 0.25, 0.25), midX, topY / 2 + 1.6, -2.7, C.rail, nil, CFrame.Angles(0, 0, dirX * math.atan2(topY, steps * run))))
 	for i = 0, steps, 3 do
 		deco(blk(house, "StairPost", Vector3.new(0.2, 1.6, 0.2), xStart + dirX * i * run, i * (topY / steps) + 0.8, -2.7, C.rail))
 	end
@@ -540,7 +541,7 @@ local function buildWalls(parent)
 	part(m, "NorthLowWall", Vector3.new(x1 - x0, 1.4, 1.6), CFrame.new(CENTER_X, 0.7, z0 + 0.6), C.stoneDark, Enum.Material.Slate)
 
 	-- entrance gate over the south end of the main street
-	local gz = z1 - 3
+	local gz = z1 - 1.2 -- Claude: close to the wall so Lirili fits along the entrance strip
 	for _, sx in { -1, 1 } do
 		part(m, "GatePost", Vector3.new(1.6, 17, 1.6), CFrame.new(CENTER_X + sx * 14, 8.5, gz), C.timber)
 		part(m, "GatePostBase", Vector3.new(2.6, 1.4, 2.6), CFrame.new(CENTER_X + sx * 14, 0.7, gz), C.stoneDark, Enum.Material.Slate)
@@ -785,8 +786,8 @@ local function buildProps(parent)
 	end
 	-- courtyard: cover along the edges, centre and street openings stay clear
 	crateStack(m, v(2461, 28), rng)
-	crateStack(m, v(2533, -26), rng)
-	crateStack(m, v(2462, -18), rng)
+	crateStack(m, v(2534.5, -39), rng) -- Claude: moved off the east exit (Lirili got caught on it)
+	crateStack(m, v(2461.5, -39.1), rng) -- Claude: moved off the west exit (Lirili got caught on it)
 	crateStack(m, v(2532, 16), rng)
 	for _, sx in { -1, 1 } do
 		bench(m, v(CENTER_X + sx * 17, COURT.z1 - 2.5), 0)
@@ -817,10 +818,7 @@ local function buildProps(parent)
 	for _, z in { 180, 130, 84, -58, -100 } do
 		lanternPost(m, v(2541.5, z))
 	end
-	for _, z in { 30, -20 } do
-		lanternPost(m, v(2456, z))
-		lanternPost(m, v(2544, z + 6))
-	end
+	-- Claude: no posts at the courtyard/alley openings; they blocked Lirili Larila (about 11.5 studs wide)
 	-- lantern strings across the main street
 	for _, z in { 152, 124, 100, 76, -58, -84 } do
 		lanternString(m, z, 17)
@@ -921,7 +919,16 @@ local OUTER_EAST = {
 	{ "Balcony", -70, 20, C.plasterWarm },
 }
 
+-- Claude: terrain from the old map poked through the shrine square floor as a dirt mound (enemies
+-- spawned into it and Lirili got stuck on it). Clear terrain inside the walls; the hills outside stay.
+local function clearTerrainInside()
+	local terrain = workspace.Terrain
+	terrain:FillRegion(Region3.new(Vector3.new(2412, 0, -152), Vector3.new(2588, 64, 192)):ExpandToGrid(4), 4, Enum.Material.Air)
+	terrain:FillRegion(Region3.new(Vector3.new(2412, -4, -148), Vector3.new(2588, 0, -96)):ExpandToGrid(4), 4, Enum.Material.Air)
+end
+
 function Builder.Build()
+	clearTerrainInside()
 	local town = workspace:FindFirstChild("CappuccinoMoonlitTown")
 	assert(town, "Workspace.CappuccinoMoonlitTown not found")
 	local old = town:FindFirstChild("ClaudeTown")
