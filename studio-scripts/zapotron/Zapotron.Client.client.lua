@@ -49,22 +49,41 @@ local function startFire()
  remote:FireServer("BeginCharge")
 end
 
+-- Claude fix (user: "it still doesn't shoot where my cursor is"): aim at exactly what is under the
+-- crosshair. The beam starts at the gun's tip, off to the side of the camera, so it has to aim AT that
+-- spot (aiming down the cursor line from the tip lands beside it). See-through invisible walls are skipped.
+-- Only when that spot is right on top of the gun (a brainrot hugging you) does it aim down the cursor line,
+-- so the beam can't bend sideways; it pierces, so that brainrot is still hit.
+local function aimPoint()
+ local camera = workspace.CurrentCamera
+ local at = centerAim() and camera.ViewportSize / 2 or UIS:GetMouseLocation()
+ local ray = camera:ViewportPointToRay(at.X, at.Y)
+ local far = ray.Origin + ray.Direction * Config.Range
+ local ignore = {player.Character}
+ local params = RaycastParams.new()
+ params.IgnoreWater = true
+ local hit
+ for _ = 1, 8 do
+  params.FilterDescendantsInstances = ignore
+  hit = workspace:Raycast(ray.Origin, ray.Direction * Config.Range, params)
+  if not hit or hit.Instance.Transparency < 0.95 then break end
+  table.insert(ignore, hit.Instance)
+  hit = nil
+ end
+ if not hit then return far end
+ local handle = tool:FindFirstChild("Handle")
+ local muzzle = handle and handle:FindFirstChild("Muzzle")
+ if muzzle and (hit.Position - muzzle.WorldPosition):Dot(ray.Direction) < 2.5 then
+  return far
+ end
+ return hit.Position
+end
+
 local function releaseFire()
  if not held then return end
  held = false
  if not equipped then return end
- local camera = workspace.CurrentCamera
- local target
- if centerAim() then
-  local ray = camera:ViewportPointToRay(camera.ViewportSize.X/2, camera.ViewportSize.Y/2)
-  target = ray.Origin + ray.Direction * Config.Range
- else
-  -- Claude fix (user: the beam went sideways when a brainrot was close): aim along the cursor's ray, far
-  -- away, instead of at the exact point under the cursor. A brainrot right next to you put that point
-  -- beside or behind the gun's tip and bent the beam; the beam pierces, so close brainrots still get hit.
-  local ray = mouse and mouse.UnitRay
-  target = ray and (ray.Origin + ray.Direction * Config.Range)
- end
+ local target = aimPoint()
  if target then
   nextShot = os.clock() + 1/Config.FireRate
   remote:FireServer("Fire", target)
