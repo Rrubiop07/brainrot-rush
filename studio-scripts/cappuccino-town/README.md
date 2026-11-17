@@ -17,3 +17,9 @@ The old procedural town is kept in `ServerStorage.CappuccinoMoonlitTown_ClaudeBa
 Night lighting comes from `StarterPlayerScripts.CappuccinoMapLighting` (unchanged).
 The active arena (`ArenaFloor.MapModel`) still points at Tung Sahur's village; to use this map,
 point it at `Workspace.CappuccinoMoonlitTown`.
+
+Blossom park (Claude, Nov 17 2026): `ServerStorage.BlossomParkBuilder` turns the shrine plaza into a cherry
+blossom park (grass floor, three dirt paths to the shrine, 26 cherry trees, fallen petals) in
+`ClaudeTown.BlossomPark`. Run it again after any town rebuild:
+
+    require(game.ServerStorage.BlossomParkBuilder).Build()
