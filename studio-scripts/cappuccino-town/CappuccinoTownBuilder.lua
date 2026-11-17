@@ -5,6 +5,10 @@
 -- Usage (command bar): require(game.ServerStorage.CappuccinoTownBuilder).Build()
 -- Layout: entrance (south, z~180) -> main plank street -> courtyard -> street -> shrine plaza and moon (north),
 -- with a side alley on each side looping from the entrance strip back to the shrine plaza.
+-- Claude (Nov 17 2026, user request): "remove the big moon, make the streets between the homes wider and the
+-- whole map bigger, surround it with mountains with abandoned homes on them and a mine shaft". The moon is gone;
+-- the layout below is stretched by X()/Z() (wider street and alleys, ~35% longer town); buildMountains() adds the
+-- mountain ring (terrain), abandoned hillside homes and a mine shaft, all outside the walls (scenery only).
 local Builder = {}
 
 local rgb = Color3.fromRGB
@@ -36,11 +40,44 @@ local C = {
 }
 
 local CENTER_X = 2500
-local STREET_HALF = 11 -- street is 22 studs wide
-local STREET_Z_START = 182 -- entrance end
+-- Claude: layout warp. The original numbers below are kept and passed through X()/Z(), which spread them out:
+-- the main street goes 22 -> 34 wide, the side alleys 12 -> 20 wide, and the town gets 35% longer.
+local SZ = 1.35
+local function Z(z)
+	return z * SZ
+end
+local WARP = { { 0, 0 }, { 11, 17 }, { 45, 55 }, { 57, 75 }, { 86, 100 } } -- old / new distance from the centre line
+local function X(x)
+	local d = math.abs(x - CENTER_X)
+	local side = if x < CENTER_X then -1 else 1
+	local nd = d + 14
+	for i = 1, #WARP - 1 do
+		local a, b = WARP[i], WARP[i + 1]
+		if d <= b[1] then
+			nd = a[2] + (d - a[1]) / (b[1] - a[1]) * (b[2] - a[2])
+			break
+		end
+	end
+	return CENTER_X + side * nd
+end
+local function XD(d) -- a distance from the centre line
+	return X(CENTER_X + d) - CENTER_X
+end
+local STREET_HALF = 17 -- street is 34 studs wide (was 22)
+local STREET_Z_START = Z(182) -- entrance end
 local FLOOR = 10 -- storey height
 
 local model -- the town model being built
+-- Claude: spots outside the walls that trees must leave clear (mine, hillside homes, roads): { position, radius }
+local CLEAR_ZONES = {}
+local function clearOf(pos)
+	for _, zone in CLEAR_ZONES do
+		if ((pos - zone[1]) * Vector3.new(1, 0, 1)).Magnitude < zone[2] then
+			return false
+		end
+	end
+	return true
+end
 local partCount = 0
 
 local function part(parent, name, size, cf, color, material, shape)
@@ -386,7 +423,7 @@ end
 --------------------------------------------------------------------------------------------------
 local function buildShrineAndMoon(parent)
 	local m = folder(parent, "ShrineAndMoon")
-	local z = -132
+	local z = Z(-132)
 	-- low railing across the far side, like the reference
 	for i = -9, 9 do
 		deco(part(m, "RailPost", Vector3.new(0.3, 2.4, 0.3), CFrame.new(CENTER_X + i * 2.2, 1.8, z - 18), C.rail))
@@ -428,27 +465,7 @@ local function buildShrineAndMoon(parent)
 		l.Parent = glow
 	end
 
-	-- Huge distant moon: a big disc with a moon texture and a cool light.
-	local moonCenter = Vector3.new(CENTER_X, 104, -205)
-	local moon = deco(part(m, "Moon", Vector3.new(1, 230, 230), CFrame.new(moonCenter) * CFrame.Angles(0, math.rad(90), 0), C.moon, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder))
-	moon.Material = Enum.Material.Neon
-	moon.Color = rgb(148, 158, 176)
-	-- Chunky crater "texture": darker discs just in front of the face (offset along the disc axis, -X local).
-	local craters = {
-		{ -30, 40, 34 }, { 28, 52, 22 }, { 46, 8, 30 }, { -48, -14, 26 }, { -8, -46, 38 },
-		{ 34, -50, 18 }, { 8, 18, 16 }, { -24, 4, 12 }, { 62, -22, 14 }, { -62, 30, 12 }, { 14, 78, 14 },
-	}
-	for i, c in craters do
-		local shade = (i % 3 == 0) and rgb(120, 130, 150) or rgb(108, 118, 140)
-		deco(part(m, "MoonCrater", Vector3.new(0.4, c[3], c[3]), moon.CFrame * CFrame.new(-0.6, c[2], c[1]), shade, Enum.Material.Neon, Enum.PartType.Cylinder))
-	end
-	local glow = Instance.new("SurfaceLight")
-	glow.Face = Enum.NormalId.Left
-	glow.Color = rgb(170, 190, 225)
-	glow.Brightness = 1.2
-	glow.Range = 60
-	glow.Angle = 120
-	glow.Parent = moon
+	-- Claude (user request): the huge distant moon and its craters are gone; mountains fill that skyline now.
 
 	-- A little mist behind the shrine.
 	local mist = deco(part(m, "MistSource", Vector3.new(44, 1, 20), CFrame.new(CENTER_X, 3, z - 22), C.moon))
@@ -470,11 +487,11 @@ end
 -- Layout (studs). Main street x 2489..2511; courtyard in the middle; side alleys behind the street
 -- houses loop from the entrance strip (south) past the courtyard to the shrine plaza (north).
 --------------------------------------------------------------------------------------------------
-local COURT = { x0 = 2457, x1 = 2543, z0 = -50, z1 = 54 }
-local ALLEY_X = { 2449, 2551 } -- alley centres (12 wide)
-local ALLEY_HALF = 6
-local ALLEY_Z = { 188, -112 }
-local BOUND = { x0 = 2414, x1 = 2586, z0 = -153, z1 = 191 } -- playable area (walls)
+local COURT = { x0 = X(2457), x1 = X(2543), z0 = Z(-50), z1 = Z(54) }
+local ALLEY_X = { X(2449), X(2551) } -- alley centres (20 wide, was 12)
+local ALLEY_HALF = 10
+local ALLEY_Z = { Z(188), Z(-112) }
+local BOUND = { x0 = X(2414), x1 = X(2586), z0 = Z(-153), z1 = Z(191) } -- playable area (walls)
 local GROUND_Y = 0.725 -- top of the planks
 
 local function slab(parent, name, x0, x1, z0, z1, top, color, material)
@@ -485,21 +502,21 @@ local function buildWalkways(parent)
 	local m = folder(parent, "Walkways")
 	-- main street in two runs, broken by the courtyard
 	plankRun(m, CENTER_X, STREET_HALF, STREET_Z_START, COURT.z1, C.plank, 31, true)
-	plankRun(m, CENTER_X, STREET_HALF, COURT.z0, -120, C.plank, 32, true)
+	plankRun(m, CENTER_X, STREET_HALF, COURT.z0, Z(-120), C.plank, 32, true)
 	-- side alleys: lighter planks so the loop routes read clearly
 	for i, x in ALLEY_X do
 		plankRun(m, x, ALLEY_HALF, ALLEY_Z[1], ALLEY_Z[2], C.plankLight, 40 + i, false)
 	end
 	-- entrance strip and shrine plaza (stone under the plank ends)
-	slab(m, "EntranceStrip", BOUND.x0, BOUND.x1, 173, BOUND.z1, 0.6, C.stone, Enum.Material.Cobblestone)
-	slab(m, "ShrinePlaza", BOUND.x0, BOUND.x1, BOUND.z0, -100, 0.6, C.stone, Enum.Material.Cobblestone)
+	slab(m, "EntranceStrip", BOUND.x0, BOUND.x1, Z(173), BOUND.z1, 0.6, C.stone, Enum.Material.Cobblestone)
+	slab(m, "ShrinePlaza", BOUND.x0, BOUND.x1, BOUND.z0, Z(-100), 0.6, C.stone, Enum.Material.Cobblestone)
 end
 
 local function buildCourtyard(parent)
 	local m = folder(parent, "Courtyard")
 	slab(m, "CourtBase", COURT.x0, COURT.x1, COURT.z0, COURT.z1, 0.6, C.plankGap, Enum.Material.Slate)
 	local rng = Random.new(7)
-	local cols, rows = 9, 11
+	local cols, rows = 13, 15
 	local sx, sz = (COURT.x1 - COURT.x0) / cols, (COURT.z1 - COURT.z0) / rows
 	local shades = { rgb(150, 144, 134), rgb(140, 134, 126), rgb(158, 152, 142), rgb(132, 128, 122) }
 	for c = 0, cols - 1 do
@@ -553,16 +570,17 @@ local function buildWalls(parent)
 
 	-- entrance gate over the south end of the main street
 	local gz = z1 - 1.2 -- Claude: close to the wall so Lirili fits along the entrance strip
+	local gx = STREET_HALF + 3 -- Claude: posts outside the wider street
 	for _, sx in { -1, 1 } do
-		part(m, "GatePost", Vector3.new(1.6, 17, 1.6), CFrame.new(CENTER_X + sx * 14, 8.5, gz), C.timber)
-		part(m, "GatePostBase", Vector3.new(2.6, 1.4, 2.6), CFrame.new(CENTER_X + sx * 14, 0.7, gz), C.stoneDark, Enum.Material.Slate)
+		part(m, "GatePost", Vector3.new(1.6, 17, 1.6), CFrame.new(CENTER_X + sx * gx, 8.5, gz), C.timber)
+		part(m, "GatePostBase", Vector3.new(2.6, 1.4, 2.6), CFrame.new(CENTER_X + sx * gx, 0.7, gz), C.stoneDark, Enum.Material.Slate)
 	end
-	part(m, "GateBeam", Vector3.new(32, 1.2, 1.4), CFrame.new(CENTER_X, 14, gz), C.timber)
-	part(m, "GateBeamTop", Vector3.new(34, 1, 1.8), CFrame.new(CENTER_X, 17.4, gz), C.timber)
-	deco(part(m, "GateRoof", Vector3.new(38, 0.8, 6), CFrame.new(CENTER_X, 18.4, gz), C.tile, Enum.Material.Slate))
-	deco(part(m, "GateRoofTop", Vector3.new(34, 1, 3.4), CFrame.new(CENTER_X, 19.2, gz), C.tile2, Enum.Material.Slate))
+	part(m, "GateBeam", Vector3.new(gx * 2 + 4, 1.2, 1.4), CFrame.new(CENTER_X, 14, gz), C.timber)
+	part(m, "GateBeamTop", Vector3.new(gx * 2 + 6, 1, 1.8), CFrame.new(CENTER_X, 17.4, gz), C.timber)
+	deco(part(m, "GateRoof", Vector3.new(gx * 2 + 10, 0.8, 6), CFrame.new(CENTER_X, 18.4, gz), C.tile, Enum.Material.Slate))
+	deco(part(m, "GateRoofTop", Vector3.new(gx * 2 + 6, 1, 3.4), CFrame.new(CENTER_X, 19.2, gz), C.tile2, Enum.Material.Slate))
 	for _, sx in { -1, 1 } do
-		deco(part(m, "GateUpturn", Vector3.new(3, 0.6, 6.2), CFrame.new(CENTER_X + sx * 19.5, 19.1, gz) * CFrame.Angles(0, 0, sx * math.rad(-28)), C.tileEdge))
+		deco(part(m, "GateUpturn", Vector3.new(3, 0.6, 6.2), CFrame.new(CENTER_X + sx * (gx + 5.5), 19.1, gz) * CFrame.Angles(0, 0, sx * math.rad(-28)), C.tileEdge))
 	end
 	part(m, "GateSign", Vector3.new(10, 2.6, 0.5), CFrame.new(CENTER_X, 15.9, gz - 0.9), C.timberLight)
 	deco(part(m, "GateSignGlow", Vector3.new(8.6, 1.2, 0.1), CFrame.new(CENTER_X, 15.9, gz - 1.2), C.lantern, Enum.Material.Neon))
@@ -660,29 +678,41 @@ local function buildTrees(parent)
 	sakura(m, v(COURT.x1 - 3, COURT.z1 - 3), 1.25, rng, Vector3.new(-0.6, 0, -0.6).Unit, true)
 	-- gaps between the street houses (canopy leans over the main street)
 	for _, g in { { 2474, 122.5, 1 }, { 2474, 99.5, 1 }, { 2526, 150.5, -1 }, { 2526, 127.5, -1 }, { 2474, -74.5, 1 }, { 2526, -77.5, -1 } } do
-		sakura(m, v(g[1], g[2]), 1, rng, Vector3.new(g[3], 0, 0), g[2] > 100)
+		sakura(m, v(X(g[1]), Z(g[2])), 1, rng, Vector3.new(g[3], 0, 0), g[2] > 100)
 	end
 	-- strips behind the street houses: canopies arch over the side alleys
 	for _, g in { { 2460, 160, -1 }, { 2460, 84, -1 }, { 2461, -86, -1 }, { 2540, 104, 1 }, { 2540, 64, 1 }, { 2539, -64, 1 } } do
-		sakura(m, v(g[1], g[2]), 1.1, rng, Vector3.new(g[3], 0, 0), true)
+		sakura(m, v(X(g[1]), Z(g[2])), 1.1, rng, Vector3.new(g[3], 0, 0), true)
 	end
 	-- gaps between the outer houses
 	for _, g in { { 2433, 150 }, { 2433, 101 }, { 2433, 44.5 }, { 2433, -38.5 }, { 2567, 125 }, { 2567, 49.5 }, { 2567, -2.5 }, { 2567, -55.5 } } do
-		sakura(m, v(g[1], g[2]), 0.9, rng, Vector3.new(g[1] < CENTER_X and 1 or -1, 0, 0), false)
+		sakura(m, v(X(g[1]), Z(g[2])), 0.9, rng, Vector3.new(g[1] < CENTER_X and 1 or -1, 0, 0), false)
 	end
 	-- shrine plaza corners
-	sakura(m, v(2432, -140), 1.3, rng, Vector3.new(1, 0, 0), true)
-	sakura(m, v(2568, -140), 1.3, rng, Vector3.new(-1, 0, 0), true)
+	sakura(m, v(X(2432), Z(-140)), 1.3, rng, Vector3.new(1, 0, 0), true)
+	sakura(m, v(X(2568), Z(-140)), 1.3, rng, Vector3.new(-1, 0, 0), true)
 	task.wait()
 
 	-- outskirts: a row of cherry trees just outside the walls, then layered pines up the hills
 	local back = folder(m, "Backdrop")
-	for z = -170, 205, 19 do
+	-- Claude: outside trees keep clear of the mine, the hillside homes and the roads
+	local realSakura, realPine = sakura, pine
+	local function sakura(p, base, ...)
+		if clearOf(base) then
+			return realSakura(p, base, ...)
+		end
+	end
+	local function pine(p, base, ...)
+		if clearOf(base) then
+			return realPine(p, base, ...)
+		end
+	end
+	for z = Z(-170), Z(205), 19 do
 		for _, side in { -1, 1 } do
-			local x = CENTER_X + side * 98 + rng:NextNumber(-2, 2)
+			local x = CENTER_X + side * XD(98) + rng:NextNumber(-2, 2)
 			sakura(back, Vector3.new(x, groundAt(x, z), z + rng:NextNumber(-4, 4)), rng:NextNumber(1, 1.3), rng, nil, false)
 			for row, dist in { 118, 138, 160 } do
-				local px = CENTER_X + side * (dist + rng:NextNumber(-4, 4))
+				local px = CENTER_X + side * (XD(dist) + rng:NextNumber(-4, 4))
 				local pz = z + rng:NextNumber(-7, 7) + row * 5
 				pine(back, Vector3.new(px, groundAt(px, pz) - 0.5, pz), rng:NextNumber(1.1, 1.7) + row * 0.15)
 			end
@@ -690,16 +720,16 @@ local function buildTrees(parent)
 		task.wait()
 	end
 	for x = BOUND.x0 + 6, BOUND.x1 - 6, 16 do
-		for row, dz in { -168, -186 } do
+		for row, dz in { Z(-168), Z(-186) } do
 			local pz = dz + rng:NextNumber(-4, 4)
 			local px = x + rng:NextNumber(-5, 5) + row * 7
-			if row == 1 and (px < 2445 or px > 2555) then
+			if row == 1 and (px < X(2445) or px > X(2555)) then
 				sakura(back, Vector3.new(px, groundAt(px, pz), pz), 1.2, rng, nil, false)
 			else
 				pine(back, Vector3.new(px, groundAt(px, pz) - 0.5, pz), rng:NextNumber(1.2, 1.6))
 			end
 		end
-		local sz = 200 + rng:NextNumber(-3, 3)
+		local sz = Z(200) + rng:NextNumber(-3, 3)
 		pine(back, Vector3.new(x, groundAt(x, sz) - 0.5, sz), rng:NextNumber(1.2, 1.6))
 	end
 end
@@ -768,8 +798,8 @@ end
 -- Rope of paper lanterns strung across the main street.
 local function lanternString(parent, z, y)
 	local m = folder(parent, "LanternString")
-	local a, b = Vector3.new(CENTER_X - 13, y, z), Vector3.new(CENTER_X + 13, y, z)
-	local n = 6
+	local a, b = Vector3.new(CENTER_X - STREET_HALF - 2, y, z), Vector3.new(CENTER_X + STREET_HALF + 2, y, z)
+	local n = 8
 	local prev = a
 	for i = 1, n do
 		local t = i / n
@@ -777,7 +807,7 @@ local function lanternString(parent, z, y)
 		deco(limb(m, prev, p, 0.15, C.timber))
 		if i < n then
 			local body = deco(part(m, "Lantern", Vector3.new(1.1, 1.4, 1.1), CFrame.new(p - Vector3.new(0, 1, 0)), i % 2 == 0 and C.lantern or rgb(214, 70, 52), Enum.Material.Neon))
-			if i == 3 then
+			if i == 4 then
 				local light = Instance.new("PointLight")
 				light.Color = C.lantern
 				light.Range = 20
@@ -796,47 +826,47 @@ local function buildProps(parent)
 		return Vector3.new(x, GROUND_Y, z)
 	end
 	-- courtyard: cover along the edges, centre and street openings stay clear
-	crateStack(m, v(2461, 28), rng)
-	crateStack(m, v(2534.5, -39), rng) -- Claude: moved off the east exit (Lirili got caught on it)
-	crateStack(m, v(2461.5, -39.1), rng) -- Claude: moved off the west exit (Lirili got caught on it)
-	crateStack(m, v(2532, 16), rng)
+	crateStack(m, v(X(2461), Z(28)), rng)
+	crateStack(m, v(X(2534.5), Z(-39)), rng) -- Claude: moved off the east exit (Lirili got caught on it)
+	crateStack(m, v(X(2461.5), Z(-39.1)), rng) -- Claude: moved off the west exit (Lirili got caught on it)
+	crateStack(m, v(X(2532), Z(16)), rng)
 	for _, sx in { -1, 1 } do
-		bench(m, v(CENTER_X + sx * 17, COURT.z1 - 2.5), 0)
-		bench(m, v(CENTER_X + sx * 17, COURT.z0 + 2.5), 180)
-		planter(m, v(CENTER_X + sx * 31, COURT.z1 - 2.5), 9, 2.6, rng)
-		planter(m, v(CENTER_X + sx * 31, COURT.z0 + 2.5), 9, 2.6, rng)
+		bench(m, v(CENTER_X + sx * XD(17), COURT.z1 - 2.5), 0)
+		bench(m, v(CENTER_X + sx * XD(17), COURT.z0 + 2.5), 180)
+		planter(m, v(CENTER_X + sx * XD(31), COURT.z1 - 2.5), 9, 2.6, rng)
+		planter(m, v(CENTER_X + sx * XD(31), COURT.z0 + 2.5), 9, 2.6, rng)
 	end
 	-- entrance strip
 	for _, sx in { -1, 1 } do
-		planter(m, v(CENTER_X + sx * 19, 186), 6, 2.6, rng)
-		bench(m, v(CENTER_X + sx * 36, 187), 180)
-		crateStack(m, v(CENTER_X + sx * 58, 185), rng)
+		planter(m, v(CENTER_X + sx * XD(19), Z(186)), 6, 2.6, rng)
+		bench(m, v(CENTER_X + sx * XD(36), Z(187)), 180)
+		crateStack(m, v(CENTER_X + sx * XD(58), Z(185)), rng)
 	end
 	-- strips between the street houses and the side alleys
 	for _, p in { { 2462, 132 }, { 2461, 108 }, { 2462, -70 } } do
-		planter(m, v(p[1], p[2]), 2.6, 7, rng)
+		planter(m, v(X(p[1]), Z(p[2])), 2.6, 7, rng)
 	end
 	for _, p in { { 2538, 150 }, { 2538, 84 }, { 2538, -90 } } do
-		planter(m, v(p[1], p[2]), 2.6, 7, rng)
+		planter(m, v(X(p[1]), Z(p[2])), 2.6, 7, rng)
 	end
-	crateStack(m, v(2458.5, 146), rng)
-	crateStack(m, v(2538, 120), rng)
-	crateStack(m, v(2538, -82), rng)
+	crateStack(m, v(X(2458.5), Z(146)), rng)
+	crateStack(m, v(X(2538), Z(120)), rng)
+	crateStack(m, v(X(2538), Z(-82)), rng)
 	-- lantern posts lighting the side alleys
 	for _, z in { 168, 118, 72, -60, -95 } do
-		lanternPost(m, v(2458.5, z))
+		lanternPost(m, v(X(2458.5), Z(z)))
 	end
 	for _, z in { 180, 130, 84, -58, -100 } do
-		lanternPost(m, v(2541.5, z))
+		lanternPost(m, v(X(2541.5), Z(z)))
 	end
 	-- Claude: no posts at the courtyard/alley openings; they blocked Lirili Larila (about 11.5 studs wide)
 	-- lantern strings across the main street
 	for _, z in { 152, 124, 100, 76, -58, -84 } do
-		lanternString(m, z, 17)
+		lanternString(m, Z(z), 17)
 	end
 	-- shrine plaza benches
-	bench(m, v(2468, -112), 0)
-	bench(m, v(2532, -112), 0)
+	bench(m, v(X(2468), Z(-112)), 0)
+	bench(m, v(X(2532), Z(-112)), 0)
 end
 
 --------------------------------------------------------------------------------------------------
@@ -845,7 +875,7 @@ end
 local PLAYER_SPAWNS = {}
 for r = 0, 2 do
 	for c = -1, 1 do
-		table.insert(PLAYER_SPAWNS, Vector3.new(CENTER_X + c * 7, GROUND_Y + 5.5, 178 - r * 7))
+		table.insert(PLAYER_SPAWNS, Vector3.new(CENTER_X + c * 7, GROUND_Y + 5.5, Z(178) - r * 7))
 	end
 end
 local ENEMY_SPAWNS = {
@@ -856,6 +886,9 @@ local ENEMY_SPAWNS = {
 	-- shrine plaza and the street before it
 	{ 2465, -118 }, { 2535, -118 }, { 2500, -112 }, { 2500, -75 },
 }
+for _, p in ENEMY_SPAWNS do -- Claude: onto the bigger layout
+	p[1], p[2] = X(p[1]), Z(p[2])
+end
 
 local function buildSpawns(town)
 	for _, name in { "PlayerSpawns", "EnemySpawns" } do
@@ -929,6 +962,15 @@ local OUTER_EAST = {
 	{ "Stair", 10, 16, C.plaster }, { "Porch", -14, 14, C.plasterGrey }, { "Shop", -40, 22, C.plaster },
 	{ "Balcony", -70, 20, C.plasterWarm },
 }
+-- Claude: spread the houses along the longer town (their size stays the same, so the gaps get wider)
+for _, h in STREET_HOUSES do
+	h[3] = Z(h[3])
+end
+for _, list in { OUTER_WEST, OUTER_EAST } do
+	for _, h in list do
+		h[2] = Z(h[2])
+	end
+end
 
 -- Claude: terrain from the old map poked through the shrine square floor as a dirt mound (enemies
 -- spawned into it and Lirili got stuck on it). Clear terrain inside the walls; the hills outside stay.
@@ -936,7 +978,405 @@ local function clearTerrainInside()
 	local terrain = workspace.Terrain
 	-- Claude: from y -4, so the terrain surface sits hidden under TownGround instead of at exactly
 	-- its height (two surfaces at the same height flicker while the camera moves).
-	terrain:FillRegion(Region3.new(Vector3.new(2412, -4, -152), Vector3.new(2588, 64, 192)):ExpandToGrid(4), 4, Enum.Material.Air)
+	terrain:FillRegion(Region3.new(Vector3.new(BOUND.x0 - 2, -4, BOUND.z0 + 1), Vector3.new(BOUND.x1 + 2, 64, BOUND.z1 + 1)):ExpandToGrid(4), 4, Enum.Material.Air)
+end
+
+--------------------------------------------------------------------------------------------------
+-- Claude (Nov 17 2026, user request): mountains all around the town, abandoned homes up on them and a
+-- mine shaft in one of them. All of it is outside the walls: scenery only, nobody can reach it.
+-- Mountains are stepped terrain (wide flat terraces, chunky like the rest of the map); the homes are the
+-- town's own house designs, weathered: grey walls, dark boarded windows, missing and slipped roof tiles,
+-- no lights, a slight lean.
+--------------------------------------------------------------------------------------------------
+local MOUNTAIN_RING = { rx = 320, rz = 430 }
+
+local function terrace(peak, radius, height, layers, rng, snowy)
+	local terrain = workspace.Terrain
+	local dh = height / layers
+	local drift = Vector3.zero
+	for i = 0, layers - 1 do
+		local r = radius * (1 - i / layers) ^ 1.15
+		local material = if snowy and i >= layers - 2 then Enum.Material.Snow
+			elseif i % 3 == 2 then Enum.Material.Slate
+			else Enum.Material.Rock
+		drift += Vector3.new(rng:NextNumber(-3, 3), 0, rng:NextNumber(-3, 3))
+		terrain:FillCylinder(CFrame.new(peak + drift + Vector3.new(0, i * dh + dh / 2 - 2, 0)), dh + 4, math.max(r, 6), material)
+		if i % 3 == 2 then
+			task.wait()
+		end
+	end
+end
+
+-- Flat pad cut into a mountain side at height y, with the slope above it cleared, so a house can stand there.
+local function cutLedge(site, y, facing, width, depth)
+	local terrain = workspace.Terrain
+	local cf = CFrame.lookAt(Vector3.new(site.X, y, site.Z), Vector3.new(site.X, y, site.Z) + facing)
+	-- solid rock all the way down, so the ledge never floats over the terrace below
+	terrain:FillBlock(cf * CFrame.new(0, -(y + 8) / 2, 0), Vector3.new(width, y + 8, depth), Enum.Material.Rock)
+	terrain:FillBlock(cf * CFrame.new(0, 22, 0), Vector3.new(width - 2, 44, depth - 2), Enum.Material.Air)
+	-- the same cut a little further up the slope, so the back of the notch is not a sheer wall right behind
+	terrain:FillBlock(cf * CFrame.new(0, 30, depth * 0.45), Vector3.new(width - 6, 44, depth * 0.6), Enum.Material.Air)
+end
+
+local function abandon(house, rng, baseY)
+	local weathered = rgb(118, 110, 100)
+	for _, d in house:GetDescendants() do
+		if d:IsA("Light") or d:IsA("ParticleEmitter") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			if d.Material == Enum.Material.Neon then
+				-- dark empty windows with a board nailed across
+				d.Material = Enum.Material.SmoothPlastic
+				d.Color = rgb(22, 20, 22)
+				if d.Size.X > 1.4 and d.Size.Y > 1.4 and rng:NextNumber() < 0.7 then
+					for k = 1, rng:NextInteger(1, 2) do
+						local board = deco(part(house, "Board", Vector3.new(d.Size.X * 1.15, 0.45, 0.25), d.CFrame * CFrame.new(0, (k - 1.5) * d.Size.Y * 0.35, -0.25) * CFrame.Angles(0, 0, math.rad(rng:NextNumber(-25, 25))), rgb(96, 74, 54), Enum.Material.Wood))
+						board.Name = "Board"
+					end
+				end
+			elseif d.Material == Enum.Material.Slate and d.Position.Y > baseY + 9 then
+				-- roof tiles: some gone, some slipped
+				local roll = rng:NextNumber()
+				if roll < 0.22 then
+					d:Destroy()
+				elseif roll < 0.38 then
+					d.CFrame = d.CFrame * CFrame.new(0, -0.6, rng:NextNumber(-0.8, 0.8)) * CFrame.Angles(math.rad(rng:NextNumber(-12, 12)), 0, math.rad(rng:NextNumber(-10, 10)))
+				end
+			elseif d.Color.R > 0.6 then
+				-- faded plaster and paint
+				d.Color = d.Color:Lerp(weathered, 0.55)
+			else
+				d.Color = d.Color:Lerp(rgb(40, 36, 34), 0.25)
+			end
+		end
+	end
+	-- a slight lean, as if the ground has settled
+	local pivot = house:GetPivot()
+	house:PivotTo(pivot * CFrame.Angles(math.rad(rng:NextNumber(-1.2, 1.2)), 0, math.rad(rng:NextNumber(-1.5, 1.5))))
+end
+
+local function hillHouse(parent, design, site, y, facing, width, rng)
+	table.insert(CLEAR_ZONES, { site + facing * 14, 24 })
+	cutLedge(site, y, facing, width + 10, 30)
+	local front = Vector3.new(site.X, y, site.Z) + facing * 9
+	local house = buildHouse(parent, design, front, front + facing * 10, width, 18, rng:NextNumber() < 0.5 and C.plasterGrey or C.plasterWarm)
+	house.Name = "Abandoned" .. design .. "House"
+	abandon(house, rng, y)
+	-- a broken fence along the ledge edge
+	local fence = folder(house, "BrokenFence")
+	local edge = front + facing * 4
+	local side = facing:Cross(Vector3.yAxis).Unit
+	for k = -3, 3 do
+		if rng:NextNumber() < 0.7 then
+			local post = edge + side * k * 2.6
+			deco(part(fence, "FencePost", Vector3.new(0.5, rng:NextNumber(1.6, 3), 0.5), CFrame.new(post + Vector3.new(0, 1.2, 0)) * CFrame.Angles(math.rad(rng:NextNumber(-15, 15)), 0, math.rad(rng:NextNumber(-15, 15))), rgb(84, 66, 50), Enum.Material.Wood))
+		end
+	end
+	return house
+end
+
+local function mineShaft(parent, site, y, facing, rng)
+	table.insert(CLEAR_ZONES, { site + facing * 20, 40 })
+	local terrain = workspace.Terrain
+	local m = folder(parent, "MineShaft")
+	local base = CFrame.lookAt(Vector3.new(site.X, y, site.Z), Vector3.new(site.X, y, site.Z) + facing)
+	-- pad in front, and the tunnel bored into the mountain (back = -facing = +Z of base)
+	terrain:FillBlock(base * CFrame.new(0, -(y + 8) / 2, -6), Vector3.new(34, y + 8, 30), Enum.Material.Ground)
+	terrain:FillBlock(base * CFrame.new(0, 22, -6), Vector3.new(32, 44, 28), Enum.Material.Air)
+	terrain:FillBlock(base * CFrame.new(0, 6.5, 22), Vector3.new(11, 13, 36), Enum.Material.Air)
+	local wood, dark = rgb(92, 66, 44), rgb(58, 42, 30)
+	local function beam(name, size, cf)
+		return part(m, name, size, base * cf, wood, Enum.Material.Wood)
+	end
+	-- timber frames along the tunnel mouth, getting darker inside
+	for i, z in { 6, 12, 18 } do
+		local shade = wood:Lerp(rgb(20, 16, 14), (i - 1) * 0.35)
+		for _, sx in { -1, 1 } do
+			part(m, "MinePost", Vector3.new(1.4, 12, 1.4), base * CFrame.new(sx * 4.6, 6, z), shade, Enum.Material.Wood)
+		end
+		part(m, "MineHeader", Vector3.new(12, 1.6, 1.8), base * CFrame.new(0, 12.6, z), shade, Enum.Material.Wood)
+	end
+	for _, sx in { -1, 1 } do
+		deco(beam("MineBrace", Vector3.new(0.9, 0.9, 5), CFrame.new(sx * 3.6, 10.8, 6) * CFrame.Angles(math.rad(-45), 0, 0)))
+	end
+	-- black depth at the back of the tunnel
+	part(m, "MineDark", Vector3.new(11, 13, 1), base * CFrame.new(0, 6.5, 30), rgb(6, 6, 8))
+	-- sign over the mouth
+	beam("MineSignBoard", Vector3.new(9, 2.4, 0.5), CFrame.new(0, 15, 5.2) * CFrame.Angles(0, 0, math.rad(-4)))
+	local sign = Instance.new("SurfaceGui")
+	sign.Face = Enum.NormalId.Front
+	sign.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sign.PixelsPerStud = 30
+	local text = Instance.new("TextLabel")
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.fromScale(1, 1)
+	text.Font = Enum.Font.Fondamento
+	text.Text = "OLD MINE"
+	text.TextScaled = true
+	text.TextColor3 = rgb(220, 196, 150)
+	text.Parent = sign
+	sign.Parent = m:FindFirstChild("MineSignBoard")
+	-- rails running out of the tunnel onto the pad
+	for _, sx in { -1, 1 } do
+		part(m, "Rail", Vector3.new(0.35, 0.35, 40), base * CFrame.new(sx * 1.6, 0.55, 8), rgb(70, 64, 60), Enum.Material.Metal)
+	end
+	for z = -11, 27, 3 do
+		deco(beam("Sleeper", Vector3.new(5, 0.4, 0.9), CFrame.new(0, 0.25, z)))
+	end
+	-- a minecart left on the rails, half full of ore
+	local cart = base * CFrame.new(0, 0, -6) * CFrame.Angles(0, math.rad(4), 0)
+	part(m, "CartBody", Vector3.new(4.4, 2.6, 5.2), cart * CFrame.new(0, 2.6, 0), rgb(86, 70, 56), Enum.Material.Metal)
+	part(m, "CartRim", Vector3.new(4.8, 0.4, 5.6), cart * CFrame.new(0, 4, 0), rgb(60, 50, 44), Enum.Material.Metal)
+	for k = 1, 5 do
+		deco(part(m, "Ore", Vector3.one * rng:NextNumber(1, 1.6), cart * CFrame.new(rng:NextNumber(-1.4, 1.4), 4.1, rng:NextNumber(-1.8, 1.8)) * CFrame.Angles(rng:NextNumber(0, 3), rng:NextNumber(0, 3), 0), rgb(76, 78, 84), Enum.Material.Slate))
+	end
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1.6, 1.6 } do
+			part(m, "CartWheel", Vector3.new(0.6, 1.4, 1.4), cart * CFrame.new(sx * 1.6, 0.9, sz), rgb(40, 38, 38), Enum.Material.Metal, Enum.PartType.Cylinder)
+		end
+	end
+	-- crates, a pick leaning on them and a lantern still glowing faintly
+	crate(m, (base * CFrame.new(-9, 0, -4)).Position, 3, 12)
+	crate(m, (base * CFrame.new(-11.5, 0, -1)).Position, 2.6, -8)
+	crate(m, (base * CFrame.new(-9.6, 3, -4)).Position, 2.2, 20)
+	deco(beam("PickHandle", Vector3.new(0.35, 4.2, 0.35), CFrame.new(-7.2, 2, -6.2) * CFrame.Angles(0, 0, math.rad(18))))
+	deco(part(m, "PickHead", Vector3.new(2.8, 0.4, 0.4), base * CFrame.new(-6.6, 3.9, -6.2) * CFrame.Angles(0, 0, math.rad(18)), rgb(90, 90, 96), Enum.Material.Metal))
+	local hook = beam("LanternHook", Vector3.new(0.4, 0.4, 2), CFrame.new(5.6, 10.5, 5))
+	local lamp = deco(part(m, "MineLantern", Vector3.new(1.1, 1.4, 1.1), base * CFrame.new(5.6, 9.3, 4.2), C.lantern, Enum.Material.Neon))
+	local light = Instance.new("PointLight")
+	light.Color = C.lantern
+	light.Range = 16
+	light.Brightness = 0.9
+	light.Parent = lamp
+	-- rubble at the mouth
+	for _ = 1, 7 do
+		deco(part(m, "Rubble", Vector3.one * rng:NextNumber(0.8, 2), base * CFrame.new(rng:NextNumber(-6, 6), 0.5, rng:NextNumber(-2, 5)) * CFrame.Angles(rng:NextNumber(0, 3), rng:NextNumber(0, 3), 0), rgb(96, 92, 88), Enum.Material.Slate))
+	end
+	return m
+end
+
+-- Claude (user request: "fences, gates that are closed, dirt path roads, a road going along a mountain, trees
+-- covering the mountains, more blossoms"). Everything here is outside the walls.
+local DIRT = rgb(112, 86, 60)
+local FENCE = rgb(104, 80, 58)
+
+local function fenceRun(parent, a, b, rng, broken)
+	local m = folder(parent, "Fence")
+	local len = (b - a).Magnitude
+	local n = math.max(1, math.floor(len / 6))
+	local prev
+	for i = 0, n do
+		local p = a:Lerp(b, i / n)
+		local missing = broken and rng:NextNumber() < 0.15
+		if not missing then
+			deco(part(m, "FencePost", Vector3.new(0.6, 3.6, 0.6), CFrame.new(p + Vector3.new(0, 1.6, 0)) * CFrame.Angles(0, 0, math.rad(rng:NextNumber(-4, 4))), FENCE, Enum.Material.Wood))
+			if prev then
+				for _, h in { 1.4, 2.8 } do
+					if not (broken and rng:NextNumber() < 0.2) then
+						local q1, q2 = prev + Vector3.new(0, h, 0), p + Vector3.new(0, h, 0)
+						deco(part(m, "FenceRail", Vector3.new(0.3, 0.4, (q2 - q1).Magnitude), CFrame.lookAt((q1 + q2) / 2, q2), FENCE, Enum.Material.Wood))
+					end
+				end
+			end
+			prev = p
+		else
+			prev = nil
+		end
+	end
+	return m
+end
+
+-- A shut wooden gate across a path: two posts, two closed doors, a bar and a padlock.
+local function closedGate(parent, centre, along, width)
+	local m = folder(parent, "ClosedGate")
+	local cf = CFrame.lookAt(centre, centre + along)
+	local side = width / 2
+	for _, sx in { -1, 1 } do
+		part(m, "GatePost", Vector3.new(1.2, 7, 1.2), cf * CFrame.new(sx * (side + 0.6), 3.5, 0), C.timber, Enum.Material.Wood)
+		deco(part(m, "GatePostCap", Vector3.new(1.6, 0.5, 1.6), cf * CFrame.new(sx * (side + 0.6), 7.2, 0), C.tile, Enum.Material.Slate))
+		local door = cf * CFrame.new(sx * side / 2, 2.8, 0)
+		part(m, "GateDoor", Vector3.new(side - 0.2, 4.4, 0.35), door, FENCE, Enum.Material.Wood)
+		for _, y in { -1.4, 1.4 } do
+			deco(part(m, "GateBrace", Vector3.new(side - 0.4, 0.4, 0.45), door * CFrame.new(0, y, 0), C.timber, Enum.Material.Wood))
+		end
+		deco(part(m, "GateDiagonal", Vector3.new(0.35, 0.35, math.sqrt((side - 0.6) ^ 2 + 2.8 ^ 2)), door * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(math.atan2(2.8, side - 0.6) * sx, 0, 0), C.timber, Enum.Material.Wood))
+	end
+	part(m, "GateBar", Vector3.new(width * 0.5, 0.45, 0.5), cf * CFrame.new(0, 3.2, -0.45), C.timber, Enum.Material.Wood)
+	deco(part(m, "Chain", Vector3.new(0.3, 1.6, 0.3), cf * CFrame.new(0, 2.6, -0.55), rgb(80, 80, 86), Enum.Material.Metal))
+	deco(part(m, "Padlock", Vector3.new(0.8, 0.9, 0.4), cf * CFrame.new(0, 1.7, -0.6), rgb(150, 120, 60), Enum.Material.Metal))
+	return m
+end
+
+-- Flat dirt path laid on the ground outside the walls (a strip of parts following the points).
+local function dirtPath(parent, points, width, rng)
+	local m = folder(parent, "DirtPath")
+	for i = 1, #points - 1 do
+		local a, b = points[i], points[i + 1]
+		local len = (b - a).Magnitude
+		local cf = CFrame.lookAt((a + b) / 2, b)
+		local shade = DIRT:Lerp(rgb(86, 66, 48), rng:NextNumber(0, 0.4))
+		deco(part(m, "Dirt", Vector3.new(width, 0.2, len + width * 0.4), cf * CFrame.new(0, 0.1, 0), shade, Enum.Material.Ground))
+		table.insert(CLEAR_ZONES, { (a + b) / 2, len / 2 + width })
+	end
+	return m
+end
+
+-- A dirt road cut into a mountain side, climbing around it, with a fence along the drop.
+local function mountainRoad(parent, peak, startAngle, sweep, r0, r1, y1, rng)
+	local terrain = workspace.Terrain
+	local m = folder(parent, "MountainRoad")
+	local steps = 40
+	local outer = {}
+	local function at(i)
+		local t = i / steps
+		local a = startAngle + sweep * t
+		local r = r0 + (r1 - r0) * t
+		return peak.pos + Vector3.new(math.cos(a) * r, 2 + (y1 - 2) * t, math.sin(a) * r), a
+	end
+	for i = 0, steps - 1 do
+		local p, a = at(i)
+		local q = at(i + 1)
+		local cf = CFrame.lookAt(p, Vector3.new(q.X, p.Y, q.Z))
+		local len = ((q - p) * Vector3.new(1, 0, 1)).Magnitude + 3
+		terrain:FillBlock(cf * CFrame.new(0, 13, 0), Vector3.new(12, 26, len), Enum.Material.Air)
+		terrain:FillBlock(cf * CFrame.new(0, -(p.Y + 6) / 2, 0), Vector3.new(12, p.Y + 6, len), Enum.Material.Ground)
+		local out = Vector3.new(math.cos(a), 0, math.sin(a))
+		table.insert(outer, p + out * 5.4)
+		table.insert(CLEAR_ZONES, { p, 9 })
+		if i % 5 == 4 then
+			task.wait()
+		end
+	end
+	for i = 1, #outer - 1, 3 do
+		fenceRun(m, outer[i], outer[math.min(i + 3, #outer)], rng, true)
+	end
+	-- shut gate at the bottom of the road
+	local p0, a0 = at(0)
+	local p1 = at(1)
+	closedGate(m, p0 + Vector3.new(0, 0, 0), (p1 - p0) * Vector3.new(1, 0, 1), 10)
+	return m
+end
+
+-- Trees on the mountain terraces: dark pines with plenty of cherry blossoms in between.
+local function slopeTrees(parent, peaks, rng)
+	local m = folder(parent, "MountainTrees")
+	for _, p in peaks do
+		local dh = p.height / 10
+		for layer = 1, 6 do
+			local r0 = p.radius * (1 - layer / 10) ^ 1.15
+			local r1 = p.radius * (1 - (layer + 1) / 10) ^ 1.15
+			for _ = 1, 3 do
+				local a = rng:NextNumber(0, math.pi * 2)
+				local r = rng:NextNumber(r1 + 2, r0 - 2)
+				local x, z = p.pos.X + math.cos(a) * r, p.pos.Z + math.sin(a) * r
+				local base = Vector3.new(x, groundAt(x, z), z)
+				if clearOf(base) and base.Y > 4 then
+					if rng:NextNumber() < 0.4 then
+						sakura(m, base, rng:NextNumber(1, 1.4), rng, nil, false)
+					else
+						pine(m, base - Vector3.new(0, 0.5, 0), rng:NextNumber(1.2, 1.9))
+					end
+				end
+			end
+		end
+		task.wait()
+	end
+end
+
+local function buildSurroundings(parent, peaks)
+	local m = folder(parent, "Surroundings")
+	local rng = Random.new(1717)
+	-- dirt paths round the outside of the walls and out of the back of the town
+	local w, e, n, so = BOUND.x0 - 14, BOUND.x1 + 14, BOUND.z0 - 16, BOUND.z1 + 16
+	local function wobble(points)
+		for i = 2, #points - 1 do
+			points[i] += Vector3.new(rng:NextNumber(-2.5, 2.5), 0, rng:NextNumber(-2.5, 2.5))
+		end
+		return points
+	end
+	local west, east = {}, {}
+	for z = so, n, -24 do
+		table.insert(west, Vector3.new(w, 0, z))
+		table.insert(east, Vector3.new(e, 0, z))
+	end
+	dirtPath(m, wobble(west), 7, rng)
+	dirtPath(m, wobble(east), 7, rng)
+	dirtPath(m, wobble({ Vector3.new(w, 0, so), Vector3.new(CENTER_X - 30, 0, so + 4), Vector3.new(CENTER_X, 0, so + 2), Vector3.new(CENTER_X + 30, 0, so + 4), Vector3.new(e, 0, so) }), 7, rng)
+	dirtPath(m, wobble({ Vector3.new(CENTER_X, 0, BOUND.z1 + 1), Vector3.new(CENTER_X + 2, 0, so + 2), Vector3.new(CENTER_X - 4, 0, so + 30), Vector3.new(CENTER_X + 6, 0, so + 58) }), 8, rng)
+	-- fences along the outer side of the side paths, with the odd broken rail
+	fenceRun(m, Vector3.new(w - 6, 0, so), Vector3.new(w - 6, 0, n), rng, true)
+	fenceRun(m, Vector3.new(e + 6, 0, so), Vector3.new(e + 6, 0, n), rng, true)
+	-- the back gate out of the town: shut and padlocked, set against the south wall
+	closedGate(m, Vector3.new(CENTER_X, 0, BOUND.z1 + 2.2), Vector3.new(0, 0, 1), 9)
+	-- a shut gate across the path going out to the south mountains
+	closedGate(m, Vector3.new(CENTER_X + 4, 0, so + 34), Vector3.new(0, 0, 1), 9)
+	-- cherry trees along the paths
+	for z = so - 10, n + 10, -38 do
+		for _, x in { w - 12, e + 12 } do
+			local base = Vector3.new(x + rng:NextNumber(-2, 2), 0, z + rng:NextNumber(-6, 6))
+			sakura(m, Vector3.new(base.X, groundAt(base.X, base.Z), base.Z), rng:NextNumber(1, 1.3), rng, nil, false)
+		end
+	end
+	-- the road climbing round one of the mountains (east side), starting on the side that faces the town
+	local best, bestDot = peaks[1], -2
+	for _, p in peaks do
+		local d = (p.pos - Vector3.new(CENTER_X, 0, (BOUND.z0 + BOUND.z1) / 2)).Unit:Dot(Vector3.new(1, 0, 0.35).Unit)
+		if d > bestDot then
+			best, bestDot = p, d
+		end
+	end
+	local towardTown = Vector3.new(CENTER_X, 0, (BOUND.z0 + BOUND.z1) / 2) - best.pos
+	local a0 = math.atan2(towardTown.Z, towardTown.X)
+	mountainRoad(m, best, a0 - 0.5, 2.6, best.radius * 0.92, best.radius * 0.62, best.height * 0.42, rng)
+	return m
+end
+
+local function buildMountains(parent)
+	local m = folder(parent, "Mountains")
+	local rng = Random.new(2026)
+	local centre = Vector3.new(CENTER_X, 0, (BOUND.z0 + BOUND.z1) / 2)
+	local peaks = {}
+	local count = 18
+	for i = 1, count do
+		local t = (i - 1) / count * math.pi * 2 + rng:NextNumber(-0.08, 0.08)
+		local reach = rng:NextNumber(0.95, 1.08)
+		local peak = centre + Vector3.new(math.cos(t) * MOUNTAIN_RING.rx * reach, 0, math.sin(t) * MOUNTAIN_RING.rz * reach)
+		local radius = rng:NextNumber(115, 150)
+		local height = rng:NextNumber(120, 205)
+		terrace(peak, radius, height, 10, rng, height > 175)
+		table.insert(peaks, { pos = peak, radius = radius, height = height })
+	end
+	-- low ridges between neighbouring peaks so the ring has no gaps
+	for i, p in peaks do
+		local q = peaks[i % #peaks + 1]
+		local mid = (p.pos + q.pos) / 2
+		terrace(mid, 80, 70, 5, rng, false)
+	end
+	task.wait()
+	-- abandoned homes on ledges of some of the peaks, facing the town
+	local homes = folder(m, "AbandonedHomes")
+	local designs = { "Balcony", "Stair", "Porch", "Shop", "Stair", "Porch", "Balcony" }
+	local mineAt = 12 -- this peak gets the mine shaft instead of a house
+	local placed = 0
+	for i, p in peaks do
+		local facing = ((centre - p.pos) * Vector3.new(1, 0, 1)).Unit
+		local layer = if i % 2 == 0 then 2 else 3
+		local dh = p.height / 10
+		local r0 = p.radius * (1 - layer / 10) ^ 1.15
+		local r1 = p.radius * (1 - (layer + 1) / 10) ^ 1.15
+		local site = p.pos + facing * ((r0 + r1) / 2)
+		local y = (layer + 1) * dh
+		if i == mineAt then
+			mineShaft(m, site, y, facing, rng)
+		elseif i % 2 == 1 or i % 5 == 0 then
+			placed += 1
+			hillHouse(homes, designs[(placed - 1) % #designs + 1], site, y, facing, rng:NextInteger(14, 18), rng)
+			task.wait()
+		end
+	end
+	buildSurroundings(m, peaks)
+	slopeTrees(m, peaks, rng)
+	return m
 end
 
 function Builder.Build()
@@ -962,7 +1402,7 @@ function Builder.Build()
 	end
 	section("Ground", function(f)
 		-- ground for the whole town (the terrain hills outside stay as backdrop)
-		part(f, "TownGround", Vector3.new(380, 2, 440), CFrame.new(CENTER_X, -1, 10), rgb(58, 50, 44), Enum.Material.Ground)
+		part(f, "TownGround", Vector3.new(440, 2, BOUND.z1 - BOUND.z0 + 150), CFrame.new(CENTER_X, -1, (BOUND.z0 + BOUND.z1) / 2 + 10), rgb(58, 50, 44), Enum.Material.Ground)
 		buildWalkways(f)
 		buildCourtyard(f)
 		-- Claude: level with the flagstone tops; 2 studs wider each side so it also bridges the
@@ -971,6 +1411,7 @@ function Builder.Build()
 	end)
 	section("Walls", buildWalls)
 	section("ShrineAndMoon", buildShrineAndMoon)
+	buildMountains(model) -- Claude: before the trees, so the outer pines settle onto the mountain feet
 	local houses = folder(model, "Houses")
 	for i, h in STREET_HOUSES do
 		placeHouse(houses, h[1], h[2], h[3], h[4], h[5], h[6], h[7])
