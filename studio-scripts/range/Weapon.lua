@@ -203,6 +203,15 @@ local function fireOnce()
 	nextShot = now + 60 / config.rpm
 	ammo -= 1
 
+	-- Claude: without shift lock the character can be facing anywhere, so turn to face the shot first
+	-- (the muzzle then sits on the right side when the bullet leaves).
+	local faceRay = aimRay()
+	local flatAim = Vector3.new(faceRay.Direction.X, 0, faceRay.Direction.Z)
+	local faceRoot = c:FindFirstChild("HumanoidRootPart")
+	if faceRoot and faceRoot:IsA("BasePart") and flatAim.Magnitude > 0.01 then
+		faceRoot.CFrame = CFrame.lookAt(faceRoot.Position, faceRoot.Position + flatAim)
+	end
+
 	local muzzle = e.muzzle
 	local origin = if muzzle then muzzle.WorldPosition else (c:GetPivot().Position + Vector3.new(0, 1.5, 0))
 	rayParams.FilterDescendantsInstances = { c, Sound.fxFolder() }
@@ -256,10 +265,9 @@ end
 -- Equip / camera
 ------------------------------------------------------------------------------------------------
 
--- Claude (Nov 2026): Shift Lock fix for the range guns. Roblox's Shift Lock adds its own sideways camera
--- offset, so on top of SHOULDER_OFFSET the camera ended up ~3.4 studs to the side. When Shift Lock is on we
--- leave the sideways part to Roblox. With a mouse, holding a range gun also locks the mouse to the centre
--- (like Shift Lock), so the camera follows the mouse and the crosshair stays centred.
+-- Claude (Nov 2026, user: "it still shift locks"): the range guns no longer change the camera at all. No
+-- shoulder offset, no turning the character to the camera every frame, and the mouse is never locked; the
+-- character turns to face each shot instead. (Roblox's own Shift Lock setting is left to the player.)
 local mouseLockController: any = nil
 local mouseLockLookup = 0
 local function robloxShiftLockOn(): boolean
@@ -274,19 +282,16 @@ local function robloxShiftLockOn(): boolean
 	return mouseLockController ~= nil and mouseLockController:GetIsMouseLocked() == true
 end
 
-local function shoulderOffset(): Vector3
-	return if robloxShiftLockOn() then Vector3.new(0, SHOULDER_OFFSET.Y, 0) else SHOULDER_OFFSET
-end
-
 local function setShoulderCamera(on: boolean)
+	-- Claude: camera, character turning and mouse stay normal with a gun out; only the system cursor is
+	-- hidden while a gun is out, because the crosshair follows the mouse and replaces it.
 	local h = humanoid()
 	if h then
-		h.CameraOffset = if on then shoulderOffset() else Vector3.zero
-		h.AutoRotate = not on
+		h.CameraOffset = Vector3.zero
+		h.AutoRotate = true
 	end
 	UserInputService.MouseIconEnabled = not (on and inputMode == "Mouse")
-	-- Claude: release our mouse lock when the gun is put away (Roblox's own Shift Lock keeps its lock).
-	if not on and UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter and not robloxShiftLockOn() then
+	if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter and not robloxShiftLockOn() then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	end
 end
@@ -437,27 +442,8 @@ function Weapon.Start()
 			recoilPending -= step
 			rotateCamera(0, -step)
 		end
-		-- Claude: shift-lock style aiming with a mouse, and no doubled offset if Roblox Shift Lock is also on.
-		if inputMode == "Mouse" then
-			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-		end
-		local h = humanoid()
-		if h then
-			local wanted = shoulderOffset()
-			if h.CameraOffset ~= wanted then
-				h.CameraOffset = wanted
-			end
-		end
-		-- Face where the camera looks so shots leave toward the crosshair.
-		local c = character()
-		local root = c and c:FindFirstChild("HumanoidRootPart")
-		if root and root:IsA("BasePart") then
-			local look = Workspace.CurrentCamera.CFrame.LookVector
-			local flat = Vector3.new(look.X, 0, look.Z)
-			if flat.Magnitude > 0.01 then
-				root.CFrame = CFrame.lookAt(root.Position, root.Position + flat)
-			end
-		end
+		-- Claude: no shift-lock behaviour here any more (no mouse lock, no shoulder offset, no turning the
+		-- character to the camera every frame); fireOnce turns the character toward each shot instead.
 		CombatHud.setCrosshairPosition(if inputMode == "Mouse" then UserInputService:GetMouseLocation() else nil)
 		if isReloading() then
 			refreshAmmo()
