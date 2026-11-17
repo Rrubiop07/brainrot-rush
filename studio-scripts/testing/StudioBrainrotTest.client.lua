@@ -36,8 +36,11 @@ local open = button("Test Brainrots", 115, Color3.fromRGB(100, 45, 130))
 -- Claude (Nov 2026): Skip to Wave and Immunity buttons, under Test Brainrots.
 local waveButton = button("Skip to Wave", 153, Color3.fromRGB(45, 80, 140))
 local immuneButton = button("Immunity: OFF", 191, Color3.fromRGB(65, 65, 70))
-local respawn = button("Respawn", 229, Color3.fromRGB(73, 104, 43))
-local stop = button("End Test", 267, Color3.fromRGB(65, 65, 70))
+-- Claude (Nov 2026): Insta Kill buttons for the owner (hidden for anyone else; the server checks too).
+local killAllButton = button("Insta Kill All", 229, Color3.fromRGB(170, 34, 34))
+local tapKillButton = button("Tap Kill: OFF", 267, Color3.fromRGB(65, 65, 70))
+local respawn = button("Respawn", 305, Color3.fromRGB(73, 104, 43))
+local stop = button("End Test", 343, Color3.fromRGB(65, 65, 70))
 
 -- Folder-style list that drops down to the left of the button.
 local menu = Instance.new("Frame")
@@ -193,6 +196,48 @@ immuneButton.Activated:Connect(function()
 end)
 player:GetAttributeChangedSignal("StudioImmune"):Connect(refreshImmune)
 refreshImmune()
+
+-- Claude: Insta Kill. "Insta Kill All" kills every live brainrot; with "Tap Kill" on, clicking or tapping a
+-- brainrot kills just that one. Only shown to the owner's account (the server only obeys that account).
+local OWNER_USER_ID = 72856054
+local isOwner = player.UserId == OWNER_USER_ID
+killAllButton.Visible = isOwner
+tapKillButton.Visible = isOwner
+local tapKill = false
+local function refreshTapKill()
+	tapKillButton.Text = if tapKill then "Tap Kill: ON" else "Tap Kill: OFF"
+	tapKillButton.BackgroundColor3 = if tapKill then Color3.fromRGB(190, 40, 40) else Color3.fromRGB(65, 65, 70)
+end
+killAllButton.Activated:Connect(function()
+	remote:FireServer("Kill", "All")
+end)
+tapKillButton.Activated:Connect(function()
+	tapKill = not tapKill
+	refreshTapKill()
+end)
+refreshTapKill()
+game:GetService("UserInputService").InputBegan:Connect(function(input, processed)
+	if not tapKill or processed then
+		return
+	end
+	if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+		return
+	end
+	local folders = {}
+	for _, f in workspace:GetChildren() do
+		if f.Name == "ActiveEnemies" then
+			table.insert(folders, f)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = folders
+	local ray = workspace.CurrentCamera:ScreenPointToRay(input.Position.X, input.Position.Y)
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+	if hit then
+		remote:FireServer("Kill", "One", hit.Instance)
+	end
+end)
 
 local function refresh()
 	local active = RS:GetAttribute("StudioBrainrotTesting") == true

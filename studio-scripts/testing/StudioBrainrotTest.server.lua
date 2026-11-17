@@ -192,7 +192,71 @@ local function skipToWave(player, wave)
 	print("[Studio] Skipping to wave", n)
 end
 
-remote.OnServerEvent:Connect(function(player, action, kind)
+-- Claude (Nov 2026): "Insta Kill" for the owner's testing. Kills every live brainrot ("All") or the one the
+-- owner clicked/tapped ("One"). Studio only (this whole script stops outside Studio) and only for the owner's
+-- account: the server checks every request. Kills go through the Humanoid like a normal kill, so the wave
+-- counts them and each brainrot plays its own death.
+local OWNER_USER_ID = 72856054
+
+local function killEnemy(enemy)
+	local h = enemy:FindFirstChildOfClass("Humanoid")
+	if not h or h.Health <= 0 then
+		return false
+	end
+	local spawning = enemy:GetAttribute("Spawning") == true
+	h.Health = 0
+	if spawning then
+		-- still in its entrance: its AI and death animation never started, so just remove it
+		task.defer(function()
+			if enemy.Parent then
+				enemy:Destroy()
+			end
+		end)
+	end
+	return true
+end
+
+-- The brainrot model (directly inside an ActiveEnemies folder) that a clicked part belongs to.
+local function liveEnemy(instance)
+	local node = instance
+	while node and node.Parent do
+		if node.Parent.Name == "ActiveEnemies" and node.Parent.Parent == workspace and node:IsA("Model") then
+			return node
+		end
+		node = node.Parent
+	end
+	return nil
+end
+
+local function instaKill(player, mode, target)
+	if player.UserId ~= OWNER_USER_ID then
+		return
+	end
+	if mode == "All" then
+		local count = 0
+		for _, folder in workspace:GetChildren() do
+			if folder.Name == "ActiveEnemies" then
+				for _, enemy in folder:GetChildren() do
+					if enemy:IsA("Model") and killEnemy(enemy) then
+						count += 1
+					end
+				end
+			end
+		end
+		print("[Studio] Insta Kill: killed", count)
+	elseif mode == "One" and typeof(target) == "Instance" then
+		local enemy = liveEnemy(target)
+		if enemy and killEnemy(enemy) then
+			print("[Studio] Insta Kill:", enemy.Name)
+		end
+	end
+end
+
+remote.OnServerEvent:Connect(function(player, action, kind, target)
+	if action == "Kill" then
+		instaKill(player, kind, target)
+		return
+	end
 	if action == "Immune" then
 		player:SetAttribute("StudioImmune", not (player:GetAttribute("StudioImmune") == true))
 		applyImmunity(player)
