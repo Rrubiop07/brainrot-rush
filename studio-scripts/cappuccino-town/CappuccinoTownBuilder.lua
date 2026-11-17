@@ -1081,9 +1081,10 @@ local function mineShaft(parent, site, y, facing, rng)
 	local m = folder(parent, "MineShaft")
 	local base = CFrame.lookAt(Vector3.new(site.X, y, site.Z), Vector3.new(site.X, y, site.Z) + facing)
 	-- pad in front, and the tunnel bored into the mountain (back = -facing = +Z of base)
-	terrain:FillBlock(base * CFrame.new(0, -(y + 8) / 2, -6), Vector3.new(34, y + 8, 30), Enum.Material.Ground)
+	terrain:FillBlock(base * CFrame.new(0, -(y + 8) / 2, -6), Vector3.new(34, y + 8, 30), Enum.Material.Rock)
 	terrain:FillBlock(base * CFrame.new(0, 22, -6), Vector3.new(32, 44, 28), Enum.Material.Air)
 	terrain:FillBlock(base * CFrame.new(0, 6.5, 22), Vector3.new(11, 13, 36), Enum.Material.Air)
+	base += Vector3.new(0, 1.4, 0) -- Claude: the terrain surface settles ~1.4 above the fill height
 	local wood, dark = rgb(92, 66, 44), rgb(58, 42, 30)
 	local function beam(name, size, cf)
 		return part(m, name, size, base * cf, wood, Enum.Material.Wood)
@@ -1116,12 +1117,14 @@ local function mineShaft(parent, site, y, facing, rng)
 	text.TextColor3 = rgb(220, 196, 150)
 	text.Parent = sign
 	sign.Parent = m:FindFirstChild("MineSignBoard")
+	-- Claude: a trodden dirt patch in front of the mouth, with the rails on top of it
+	deco(part(m, "MineDirt", Vector3.new(16, 0.3, 16), base * CFrame.new(0, 0.15, -3), rgb(112, 86, 60), Enum.Material.Ground))
 	-- rails running out of the tunnel onto the pad
 	for _, sx in { -1, 1 } do
-		part(m, "Rail", Vector3.new(0.35, 0.35, 40), base * CFrame.new(sx * 1.6, 0.55, 8), rgb(70, 64, 60), Enum.Material.Metal)
+		part(m, "Rail", Vector3.new(0.35, 0.35, 40), base * CFrame.new(sx * 1.6, 0.85, 8), rgb(70, 64, 60), Enum.Material.Metal)
 	end
 	for z = -11, 27, 3 do
-		deco(beam("Sleeper", Vector3.new(5, 0.4, 0.9), CFrame.new(0, 0.25, z)))
+		deco(beam("Sleeper", Vector3.new(5, 0.4, 0.9), CFrame.new(0, 0.5, z)))
 	end
 	-- a minecart left on the rails, half full of ore
 	local cart = base * CFrame.new(0, 0, -6) * CFrame.Angles(0, math.rad(4), 0)
@@ -1242,7 +1245,10 @@ local function mountainRoad(parent, peak, startAngle, sweep, r0, r1, y1, rng)
 		terrain:FillBlock(cf * CFrame.new(0, -(p.Y + 6) / 2, 0), Vector3.new(12, p.Y + 6, len), Enum.Material.Ground)
 		local out = Vector3.new(math.cos(a), 0, math.sin(a))
 		table.insert(outer, p + out * 5.4)
-		table.insert(CLEAR_ZONES, { p, 9 })
+		table.insert(CLEAR_ZONES, { p, 15 })
+		-- Claude: brown dirt on the road surface so it reads as a road from the town
+		local dirtLen = (q - p).Magnitude + 1.5
+		deco(part(m, "RoadDirt", Vector3.new(10, 0.3, dirtLen), CFrame.lookAt(p, q) * CFrame.new(0, 1.55, -dirtLen / 2 + 0.75), DIRT:Lerp(rgb(86, 66, 48), rng:NextNumber(0, 0.4)), Enum.Material.Ground))
 		if i % 5 == 4 then
 			task.wait()
 		end
