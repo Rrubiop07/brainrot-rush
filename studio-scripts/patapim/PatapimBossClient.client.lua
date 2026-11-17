@@ -281,7 +281,11 @@ end
 -- reach out, leaves sprout, it shakes, then he tears himself out of the front and the tree sinks away.
 ------------------------------------------------------------------------------------------------------------
 local STRANDS = 8
-local TREE_BACK = 11.5 -- studs between the tree's middle (where he starts, hidden inside) and where he ends up standing
+local TREE_BACK = 11.5 -- studs between the tree's middle and where he ends up standing
+-- (user: "he's supposed to be merged with the tree and he rips himself out"): while the tree grows he is
+-- part of its trunk, this far back from his final spot: only his face, beard, nose and toes stick out of the
+-- bark. At 0 he rips himself free and steps forward this far.
+local MERGE_BACK = 7.3
 local STRAND_SEGS = 9
 local LEAVES = 26
 
@@ -302,15 +306,15 @@ local function makeTree(center, height, facing)
 	t.core.Parent = m
 	t.coreTop = newPart("Core", Enum.PartType.Cylinder, Vector3.new(1, 1, 1), ROOT:Lerp(BARK, 0.3), Enum.Material.Wood)
 	t.coreTop.Parent = m
-	-- the tear he rips down the front of the trunk to force himself through (user: "he rips a tear on the tree
-	-- and forces himself through"): a dark split, and two flaps of bark that peel open as he pushes out
-	t.tear = newPart("Tear", Enum.PartType.Block, Vector3.new(1, 1, 0.3), Color3.fromRGB(24, 17, 12), Enum.Material.SmoothPlastic, 1)
+	-- the hollow he leaves in the front of the trunk when he rips himself out, with jagged torn bark round it
+	t.tear = newPart("Hollow", Enum.PartType.Block, Vector3.new(1, 1, 0.3), Color3.fromRGB(24, 17, 12), Enum.Material.SmoothPlastic, 1)
 	t.tear.Parent = m
-	t.flaps = {}
-	for i = 1, 2 do
-		local flap = newPart("BarkFlap", Enum.PartType.Block, Vector3.new(3.4, 1, 0.7), ROOT:Lerp(BARK, 0.5), Enum.Material.Wood, 1)
-		flap.Parent = m
-		t.flaps[i] = flap
+	t.shards = {}
+	local srng = Random.new(5)
+	for i = 1, 18 do
+		local shard = newPart("TornBark", Enum.PartType.Wedge, Vector3.new(srng:NextNumber(0.9, 1.6), srng:NextNumber(1.6, 3.2), 0.6), ROOT:Lerp(BARK, srng:NextNumber(0.2, 0.7)), Enum.Material.Wood, 1)
+		shard.Parent = m
+		t.shards[i] = { part = shard, u = (i - 1) / 18, tilt = srng:NextNumber(35, 70) }
 	end
 	for s = 1, STRANDS do
 		local segs = {}
@@ -380,24 +384,27 @@ local function updateTree(t, T, reveal, total)
 	t.core.CFrame = CFrame.new(c + Vector3.new(0, coreH / 2, 0) + down) * CFrame.Angles(0, 0, math.rad(90))
 	t.core.Transparency = if grow < 0.02 then 1 else 0
 	local topH = math.max(0.1, top * 0.5)
-	t.coreTop.Size = Vector3.new(topH, coreD * 0.72, coreD * 0.72)
+	-- (user: "I still see his hair phasing through the trunk"): the upper trunk is as wide as the lower one,
+	-- so his leaf cap stays inside it
+	t.coreTop.Size = Vector3.new(topH, coreD * 0.96, coreD * 0.96)
 	t.coreTop.CFrame = CFrame.new(c + Vector3.new(0, coreH + topH / 2 - 0.5, 0) + down) * CFrame.Angles(0, 0, math.rad(90))
 	t.coreTop.Transparency = if grow < 0.02 then 1 else 0
-	-- the tear: a crack down the front of the trunk (ground to his shoulders) that splits open, its two bark
-	-- flaps hinged at the edges and peeling outwards as he squeezes through
-	local tearH = 20 * crack
-	local tearW = 0.25 + 10 * split
-	local rim = c + front * (coreD / 2 + 0.05) + Vector3.new(0, tearH / 2, 0) + down
+	-- the hollow: where he was, in the front of the trunk; it opens as he tears himself away, the torn bark
+	-- round its rim bending outwards after him
+	local hollowW = 0.1 + 8 * split
+	local hollowH = 0.1 + 20 * split
+	local rim = c + front * (coreD / 2 + 0.05) + Vector3.new(0, 10.5, 0) + down
 	local facing = CFrame.lookAt(rim, rim + front)
-	t.tear.Size = Vector3.new(math.max(0.1, tearW), math.max(0.1, tearH), 0.3)
+	t.tear.Size = Vector3.new(hollowW, hollowH, 0.3)
 	t.tear.CFrame = facing
-	t.tear.Transparency = if crack > 0.02 and sink < 1 then 0 else 1
-	for i, flap in t.flaps do
-		local side = if i == 1 then -1 else 1
-		local swing = math.rad(80) * split + math.noise(T * 12, i) * 0.08 * split * (1 - split)
-		flap.Size = Vector3.new(4.4, math.max(0.1, tearH * 0.95), 0.8)
-		flap.CFrame = facing * CFrame.new(side * tearW / 2, 0, -0.1) * CFrame.Angles(0, side * swing, 0) * CFrame.new(side * 2.2, 0, 0)
-		flap.Transparency = if split > 0.01 and sink < 1 then 0 else 1
+	t.tear.Transparency = if split > 0.02 and sink < 1 then 0 else 1
+	for _, sh in t.shards do
+		-- walk round the rim of the hollow
+		local a = sh.u * math.pi * 2
+		local ex, ey = math.cos(a) * hollowW / 2, math.sin(a) * hollowH / 2
+		local edge = facing * CFrame.new(ex, ey, -0.15)
+		sh.part.CFrame = edge * CFrame.Angles(0, 0, a - math.pi / 2) * CFrame.Angles(math.rad(-sh.tilt) * split, 0, 0) * CFrame.new(0, sh.part.Size.Y / 2 - 0.2, 0)
+		sh.part.Transparency = if split > 0.05 and sink < 1 then 0 else 1
 	end
 	for s, strand in t.strands do
 		local a0 = strand.a0
@@ -720,6 +727,12 @@ end
 
 local function teardown(s)
 	clearCircle(s)
+	if s.tendrils then
+		for _, td in s.tendrils do
+			td.rod:Destroy()
+		end
+		s.tendrils = nil
+	end
 	if s.ui then
 		s.ui.gui:Destroy()
 		s.ui = nil
@@ -795,29 +808,87 @@ local function animate(s, dt)
 					oneShot(SOUND_LAND, ground, 0.8 + 1.6 * (1 - left / COUNTDOWN), 0.55)
 				end
 			end
+			-- merged with the tree: once the trunk starts rising he is visible, rising with it from under the
+			-- ground inside the trunk; near 0 he strains against it
+			if G >= 1.0 and not s.merged then
+				s.merged = true
+				for _, p in m.Visual:GetDescendants() do
+					if p:IsA("BasePart") then
+						p.Transparency = 0
+					end
+				end
+			end
+			if T < reveal then
+				local rise = -(1 - smooth((G - 1.0) / 2.3)) * 24
+				local strain = smooth((G - 4.2) / 0.6)
+				move = CFrame.new(math.noise(T * 13, 2) * 0.25 * strain, rise, MERGE_BACK + math.noise(T * 11, 3) * 0.35 * strain)
+				shL = CFrame.Angles(math.noise(T * 9, 6) * 0.15 * strain, 0, -0.3)
+				shR = CFrame.Angles(math.noise(T * 9, 7) * 0.15 * strain, 0, 0.3)
+			end
 			if T >= reveal then
-				-- forcing himself through the tear: he starts hidden inside the trunk; his hands come out first and
-				-- grab the edges, then he squeezes out in jerky shoves, twisting his shoulders through, leaning in
-				-- (user: "he takes one step out, then the other"): two heavy steps, left leg first, then the right;
-				-- each step he leans onto the planted leg and hauls himself forward half the way
-				local u = math.clamp((T - reveal - 0.2) / 1.9, 0, 1)
+				-- ripping himself out: two heavy steps (left leg, then right; user: "he takes one step out, then
+				-- the other"), arms tearing free of the bark; strands of bark stuck to him stretch and snap
+				local u = math.clamp((T - reveal) / 2.1, 0, 1)
 				local k1 = math.clamp(u / 0.5, 0, 1)
 				local k2 = math.clamp((u - 0.5) / 0.5, 0, 1)
 				local e = 0.5 * smooth(k1) + 0.5 * smooth(k2)
-				local back = TREE_BACK * (1 - e)
+				local back = MERGE_BACK * (1 - e)
 				local squeeze = 1 - smooth((u - 0.75) / 0.25)
 				local liftL = math.sin(math.pi * k1)
 				local liftR = math.sin(math.pi * k2)
 				hipL = CFrame.Angles(0.6 * liftL, 0, 0)
 				hipR = CFrame.Angles(0.6 * liftR, 0, 0)
-				move = CFrame.new(math.noise(T * 11, 2) * 0.15 * squeeze, 0.5 * (liftL + liftR), back)
+				move = CFrame.new(math.noise(T * 11, 2) * 0.2 * squeeze, 0.5 * (liftL + liftR), back)
 					* CFrame.Angles(0, (liftL - liftR) * 0.18, (liftR - liftL) * 0.08 + math.noise(T * 9, 4) * 0.06 * squeeze)
-				local roar = smooth((T - (reveal + 2.2)) / 0.35) * (1 - smooth((T - (total - 0.25)) / 0.3))
-				-- arms reach forward through the tear and pull on its edges (straining), then up for the roar
+				if not s.tendrils then
+					s.tendrils = {}
+					local anchors = {}
+					for _, name in { "LegL", "LegR", "ArmL", "ArmR", "Body", "Forearm", "Heel" } do
+						for _, p in m.Visual:GetDescendants() do
+							if p:IsA("BasePart") and p.Name == name then
+								table.insert(anchors, p)
+							end
+						end
+					end
+					local leaves = {}
+					for _, p in m.Visual:GetDescendants() do
+						if p:IsA("BasePart") and p.Name == "Leaf" then
+							table.insert(leaves, p)
+						end
+					end
+					table.sort(leaves, function(x, y)
+						return s.root.CFrame:PointToObjectSpace(x.Position).Z > s.root.CFrame:PointToObjectSpace(y.Position).Z
+					end)
+					for i = 1, math.min(5, #leaves) do
+						table.insert(anchors, leaves[i])
+					end
+					for i, p in anchors do
+						local rod = newPart("BarkStrand", Enum.PartType.Cylinder, Vector3.new(1, 0.55, 0.55), ROOT:Lerp(BARK, 0.4), Enum.Material.Wood)
+						rod.Parent = fx
+						table.insert(s.tendrils, { rod = rod, part = p, anchor = p.Position - flat(s.root.CFrame.LookVector) * 0.4, limit = 1.0 + i * 0.45 })
+					end
+				end
+				for _, td in s.tendrils do
+					if td.rod.Parent then
+						local here = td.part.Position
+						local len = (here - td.anchor).Magnitude
+						if len > td.limit then
+							-- snap: a chunk flies off
+							spawnRock(here, 1.6, true, ground.Y + 0.3)
+							td.rod:Destroy()
+						else
+							local thick = 0.55 * (1 - 0.5 * len / td.limit)
+							td.rod.Size = Vector3.new(math.max(0.1, len), thick, thick)
+							td.rod.CFrame = rodCFrame(td.anchor, here)
+						end
+					end
+				end
+				-- arms tearing free of the bark, pulling forward and out
 				local grip = squeeze * smooth((T - reveal) / 0.25)
 				local strain = math.noise(T * 14, 5) * 0.15 * grip
-				shL = CFrame.Angles(-1.35 * grip, 0, 0.35 * grip - 1.3 * roar + strain)
-				shR = CFrame.Angles(-1.35 * grip, 0, -0.35 * grip + 1.3 * roar - strain)
+				local roar = smooth((T - (reveal + 2.2)) / 0.35) * (1 - smooth((T - (total - 0.25)) / 0.3))
+				shL = CFrame.Angles(-0.8 * grip, 0, -0.55 * grip - 1.3 * roar + strain)
+				shR = CFrame.Angles(-0.8 * grip, 0, 0.55 * grip + 1.3 * roar - strain)
 				waist = CFrame.Angles(0.25 * roar - 0.3 * squeeze, 0, 0)
 				if roar > 0.05 and not s.roared then
 					s.roared = true
@@ -835,6 +906,12 @@ local function animate(s, dt)
 	if s.ui and not spawning then
 		s.ui.gui:Destroy()
 		s.ui = nil
+	end
+	if s.tendrils and not spawning then
+		for _, td in s.tendrils do
+			td.rod:Destroy()
+		end
+		s.tendrils = nil
 	end
 
 	local action = m:GetAttribute("BossAction")
