@@ -109,7 +109,8 @@ local function pop(object, from)
 	s.Scale = from or 0.4
 	TweenService:Create(s, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
--- Chunky arcade button: coloured face, ink outline, darker lip at the bottom, squashes when pressed.
+-- Chunky arcade button: coloured face, ink outline, squashes when pressed.
+-- Claude: no darker lip along the bottom any more (user: "buttons that have a line at the bottom").
 local function chunky(parent, name, size, color, callback)
 	local b = Instance.new("TextButton")
 	b.Name = name
@@ -121,21 +122,26 @@ local function chunky(parent, name, size, color, callback)
 	b.Parent = parent
 	corner(b, Theme.CornerButton)
 	Theme.inkBorder(b)
-	local lip = frame(b, "Lip", UDim2.new(1, 0, 0, 6), color:Lerp(P.Ink, 0.3))
-	lip.AnchorPoint = Vector2.new(0, 1)
-	lip.Position = UDim2.fromScale(0, 1)
-	corner(lip, Theme.CornerButton)
 	local s = Instance.new("UIScale")
 	s.Name = "PressScale"
 	s.Parent = b
+	-- Claude (Nov 2026 polish): eased press / hover instead of a snap.
+	local function ease(to, t)
+		TweenService:Create(s, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = to }):Play()
+	end
 	b.MouseButton1Down:Connect(function()
-		s.Scale = 0.94
+		ease(0.93, 0.06)
 	end)
 	b.MouseButton1Up:Connect(function()
-		s.Scale = 1
+		ease(1.04, 0.1)
+	end)
+	b.MouseEnter:Connect(function()
+		if not UIS.TouchEnabled or UIS.MouseEnabled then
+			ease(1.04, 0.1)
+		end
 	end)
 	b.MouseLeave:Connect(function()
-		s.Scale = 1
+		ease(1, 0.12)
 	end)
 	if callback then
 		b.Activated:Connect(callback)
@@ -272,21 +278,56 @@ local menuNames = { MAP = "Map", WEAPONS = "Weapons", PROGRESS = "Progress", AUD
 local menuOrder = { "MAP", "WEAPONS", "PROGRESS", "AUDIO" }
 local menuButtons = {}
 local openPage -- defined with the menu panel below
+local showDetails -- defined with the weapons page below
+
+-- Claude: icon-only buttons in their colours; hovering (or touching, on phones) shows the name beside them.
+local tooltip = panel(root, "Tooltip", UDim2.fromOffset(130, 40))
+tooltip.ZIndex = 20
+tooltip.Visible = false
+local tooltipText = text(tooltip, "Label", "Weapons", "Small", P.White)
+tooltipText.Size = UDim2.fromScale(1, 1)
+local tipToken = 0
+local function showTip(b, label, seconds)
+	tipToken += 1
+	local token = tipToken
+	local s = math.max(canvasScale.Scale, 0.01)
+	local at = (b.AbsolutePosition - root.AbsolutePosition) / s
+	tooltipText.Text = label
+	tooltip.Position = UDim2.fromOffset(at.X + b.Size.X.Offset + 10, at.Y + (b.Size.Y.Offset - 40) / 2)
+	tooltip.Visible = true
+	if seconds then
+		task.delay(seconds, function()
+			if tipToken == token then
+				tooltip.Visible = false
+			end
+		end)
+	end
+end
+local function hideTip()
+	tipToken += 1
+	tooltip.Visible = false
+end
 
 for _, name in menuOrder do
-	local b = chunky(root, "Open" .. name, UDim2.fromOffset(168, 58), P.Cream, function()
+	local b = chunky(root, "Open" .. name, UDim2.fromOffset(78, 78), menuColors[name], function()
+		hideTip()
 		openPage(name)
 	end)
-	local tile = frame(b, "Tile", UDim2.fromOffset(44, 44), menuColors[name])
-	tile.Position = UDim2.fromOffset(7, 5)
-	corner(tile, 10)
-	Theme.inkBorder(tile, 2)
-	local ic = icon(tile, name, P.White, 30)
-	ic.Position = UDim2.fromOffset(7, 7)
-	local label = text(b, "Label", menuNames[name], "Body", P.Ink, Enum.TextXAlignment.Left)
-	label.Position = UDim2.fromOffset(60, 8)
-	label.Size = UDim2.fromOffset(100, 36)
-	label:FindFirstChild("TextStroke").Thickness = 0
+	local ic = icon(b, name, P.White, 50)
+	ic.Position = UDim2.fromOffset(14, 14)
+	b.MouseEnter:Connect(function()
+		showTip(b, menuNames[name])
+	end)
+	b.MouseLeave:Connect(hideTip)
+	b.SelectionGained:Connect(function()
+		showTip(b, menuNames[name])
+	end)
+	b.SelectionLost:Connect(hideTip)
+	b.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			showTip(b, menuNames[name], 1.2)
+		end
+	end)
 	menuButtons[name] = b
 end
 
@@ -429,23 +470,133 @@ local function tallyEntry(kind)
 	return entry
 end
 
--- Health: heart + number + lime bar (coral with "LOW" when below 30%).
-local hp = panel(root, "Health", UDim2.fromOffset(300, 62))
+-- Health + XP (Claude, Nov 2026 polish): heart + number + lime bar with a white "damage ghost" that drains
+-- after a hit.
+local function gloss(fill)
+	local g = Instance.new("UIGradient")
+	g.Rotation = 90
+	g.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200))
+	g.Parent = fill
+end
+local function barTo(fill, ratio, duration)
+	TweenService:Create(fill, TweenInfo.new(duration or 0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(ratio, 1) }):Play()
+end
+local hp = panel(root, "Health", UDim2.fromOffset(420, 56))
 local heart = icon(hp, "HEART", P.Lime, 40)
-heart.Position = UDim2.fromOffset(10, 11)
+heart.Position = UDim2.fromOffset(10, 8)
 local hpLabel = text(hp, "Value", "100", "HudNumber", P.White, Enum.TextXAlignment.Left)
-hpLabel.Position = UDim2.fromOffset(58, 12)
-hpLabel.Size = UDim2.fromOffset(60, 38)
-local hpTrack = frame(hp, "Track", UDim2.fromOffset(170, 26), P.Ink)
-hpTrack.Position = UDim2.fromOffset(118, 18)
+hpLabel.Position = UDim2.fromOffset(58, 9)
+hpLabel.Size = UDim2.fromOffset(64, 38)
+local hpTrack = frame(hp, "Track", UDim2.fromOffset(284, 26), P.Ink)
+hpTrack.Position = UDim2.fromOffset(124, 15)
 corner(hpTrack, 13)
 Theme.inkBorder(hpTrack, 2)
+local hpGhost = frame(hpTrack, "Ghost", UDim2.fromScale(1, 1), P.White)
+corner(hpGhost, 13)
 local hpFill = frame(hpTrack, "Fill", UDim2.fromScale(1, 1), P.Lime)
+hpFill.ZIndex = 2
 corner(hpFill, 13)
+gloss(hpFill)
 local hpLow = text(hpTrack, "Low", "LOW!", "Micro", P.White)
 hpLow.Size = UDim2.fromScale(1, 1)
-hpLow.ZIndex = 2
+hpLow.ZIndex = 3
 hpLow.Visible = false
+local function layoutVitals(width)
+	hp.Size = UDim2.fromOffset(width, 56)
+	hpTrack.Size = UDim2.fromOffset(width - 136, 26)
+end
+
+-- Damage vignette: four soft red edges that flash on a hit and breathe while health is low.
+local vignetteGui = Instance.new("ScreenGui")
+vignetteGui.Name = "DamageVignette"
+vignetteGui.IgnoreGuiInset = true
+vignetteGui.ScreenInsets = Enum.ScreenInsets.None
+vignetteGui.DisplayOrder = 5
+vignetteGui.ResetOnSpawn = false
+vignetteGui.Parent = player.PlayerGui
+local vignetteEdges = {}
+for _, e in { { 0, 0, 1, 0.24, 90 }, { 0, 0.76, 1, 0.24, 270 }, { 0, 0, 0.15, 1, 0 }, { 0.85, 0, 0.15, 1, 180 } } do
+	local f = frame(vignetteGui, "Edge", UDim2.fromScale(e[3], e[4]), P.LowHpVignette, 1)
+	f.Position = UDim2.fromScale(e[1], e[2])
+	local g = Instance.new("UIGradient")
+	g.Rotation = e[5]
+	g.Transparency = NumberSequence.new(0, 1)
+	g.Parent = f
+	table.insert(vignetteEdges, f)
+end
+local function setVignette(target, duration, style)
+	for _, f in vignetteEdges do
+		TweenService:Create(f, TweenInfo.new(duration, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = target }):Play()
+	end
+end
+local flashUntil = 0
+local function hitFlash(strength)
+	if REDUCED() then
+		return
+	end
+	flashUntil = os.clock() + 0.45
+	for _, f in vignetteEdges do
+		f.BackgroundTransparency = 1 - strength
+	end
+	setVignette(1, 0.45)
+	hp.Rotation = -2.5
+	TweenService:Create(hp, TweenInfo.new(0.4, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
+end
+
+-- "+30 XP" floaters that appear under the level / XP panel and fly up into it.
+local function floatText(message, color)
+	local t = text(xpPanel, "Floater", message, "Body", color, Enum.TextXAlignment.Right)
+	t.AnchorPoint = Vector2.new(1, 0)
+	t.Size = UDim2.fromOffset(220, 28)
+	t.Position = UDim2.new(1, -10, 1, 40)
+	t.ZIndex = 5
+	pop(t, 0.5)
+	if REDUCED() then
+		t.Position = UDim2.new(1, -10, 1, 8)
+		task.delay(0.9, function()
+			t:Destroy()
+		end)
+		return
+	end
+	TweenService:Create(t, TweenInfo.new(0.95, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.new(1, -10, 1, 4) }):Play()
+	local fade = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.6)
+	TweenService:Create(t, fade, { TextTransparency = 1 }):Play()
+	TweenService:Create(t:FindFirstChild("TextStroke"), fade, { Transparency = 1 }):Play()
+	task.delay(1.05, function()
+		t:Destroy()
+	end)
+end
+
+-- Boss bar: name + big coral bar under the wave label while a boss is alive.
+local BOSS_KINDS = { LiriliLarila = true, LaVacaSaturnita = true }
+local bossBar = panel(root, "BossBar", UDim2.fromOffset(480, 60))
+bossBar.AnchorPoint = Vector2.new(0.5, 0)
+bossBar.Visible = false
+local bossName = text(bossBar, "Name", "BOSS", "Small", P.Coral)
+bossName.Position = UDim2.fromOffset(0, 4)
+bossName.Size = UDim2.new(1, 0, 0, 22)
+local bossTrack = frame(bossBar, "Track", UDim2.new(1, -24, 0, 22), P.Ink)
+bossTrack.Position = UDim2.fromOffset(12, 30)
+corner(bossTrack, 11)
+Theme.inkBorder(bossTrack, 2)
+local bossGhost = frame(bossTrack, "Ghost", UDim2.fromScale(1, 1), P.White)
+corner(bossGhost, 11)
+local bossFill = frame(bossTrack, "Fill", UDim2.fromScale(1, 1), P.Coral)
+bossFill.ZIndex = 2
+corner(bossFill, 11)
+gloss(bossFill)
+local bossValue = text(bossTrack, "Value", "", "Micro", P.White)
+bossValue.Size = UDim2.fromScale(1, 1)
+bossValue.ZIndex = 3
+
+-- Wave progress: a thin gold bar inside the wave label that fills as the wave is cleared.
+local waveTrack = frame(topPill, "Progress", UDim2.new(1, -28, 0, 8), P.Ink)
+waveTrack.AnchorPoint = Vector2.new(0.5, 1)
+waveTrack.Position = UDim2.new(0.5, 0, 1, -7)
+corner(waveTrack, 4)
+local waveFill = frame(waveTrack, "Fill", UDim2.fromScale(0, 1), P.Gold)
+corner(waveFill, 4)
+gloss(waveFill)
 
 -- Ammo: weapon name, big numbers, RELOADING bar.
 local ammo = panel(root, "Ammo", UDim2.fromOffset(280, 104))
@@ -487,7 +638,7 @@ end)
 
 -- One equipped-weapon slot.
 local slot = chunky(root, "WeaponSlot", UDim2.fromOffset(176, 104), P.HudShade, function()
-	selectWeapon:FireServer(player:GetAttribute("SelectedWeapon") or "StarterSMG")
+	openPage("WEAPONS") -- Claude: tap the gun to switch weapons mid-match (key 1 still equips)
 end)
 slot.BackgroundTransparency = 0.15
 local slotKey = frame(slot, "Key", UDim2.fromOffset(26, 26), P.Gold)
@@ -511,6 +662,9 @@ local shade = frame(root, "MenuShade", UDim2.fromScale(1, 1), Color3.new(), 0.5)
 shade.Visible = false
 local menu = panel(root, "Menu", UDim2.fromOffset(720, 460), true)
 menu.AnchorPoint = Vector2.new(0.5, 0.5)
+local menuScale = Instance.new("UIScale") -- Claude: menu a size up from the rest of the HUD
+menuScale.Scale = 1.08
+menuScale.Parent = menu
 menu.Visible = false
 local header = frame(menu, "Header", UDim2.new(1, 0, 0, 62), P.Sky)
 corner(header, Theme.CornerHud)
@@ -521,8 +675,9 @@ headerIconHolder.Position = UDim2.fromOffset(14, 9)
 local menuTitle = text(header, "Title", "WEAPONS", "CardTitle", P.White, Enum.TextXAlignment.Left)
 menuTitle.Position = UDim2.fromOffset(66, 8)
 menuTitle.Size = UDim2.fromOffset(400, 46)
+local closeMenu -- defined with openPage below
 local close = chunky(header, "Close", UDim2.fromOffset(46, 46), P.Coral, function()
-	menu.Visible = false
+	closeMenu()
 end)
 close.AnchorPoint = Vector2.new(1, 0)
 close.Position = UDim2.new(1, -10, 0, 8)
@@ -536,9 +691,30 @@ for _, name in menuOrder do
 	pages[name] = page
 end
 local selectedPage
+local menuToken = 0
+-- Claude (Nov 2026 polish): the menu eases shut instead of vanishing.
+closeMenu = function()
+	if not menu.Visible then
+		return
+	end
+	menuToken += 1
+	local token = menuToken
+	local sc = menu:FindFirstChild("PopScale")
+	if REDUCED() or not sc then
+		menu.Visible = false
+		return
+	end
+	TweenService:Create(shade, TweenInfo.new(0.12), { BackgroundTransparency = 1 }):Play()
+	TweenService:Create(sc, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.86 }):Play()
+	task.delay(0.12, function()
+		if menuToken == token then
+			menu.Visible = false
+		end
+	end)
+end
 openPage = function(name)
 	if selectedPage == name and menu.Visible then
-		menu.Visible = false
+		closeMenu()
 		return
 	end
 	selectedPage = name
@@ -550,8 +726,19 @@ openPage = function(name)
 	for key, page in pages do
 		page.Visible = key == name
 	end
+	if name == "WEAPONS" then
+		showDetails(player:GetAttribute("SelectedWeapon") or "StarterSMG")
+	end
+	local wasOpen = menu.Visible
+	menuToken += 1
 	menu.Visible = true
-	pop(menu, 0.85)
+	if not wasOpen then
+		pop(menu, 0.85)
+		shade.BackgroundTransparency = 1
+		TweenService:Create(shade, TweenInfo.new(0.2), { BackgroundTransparency = 0.5 }):Play()
+	else
+		pop(pages[name], 0.96)
+	end
 end
 
 -- Map page
@@ -569,10 +756,22 @@ mapTitle.Position = UDim2.new(0, 0, 1, -40)
 mapTitle.Size = UDim2.new(1, 0, 0, 36)
 mapTitle:FindFirstChild("TextStroke").Thickness = 0
 
--- Weapons page: big cards with previews and Equip / Equipped / Unlocks at Lv. N.
+-- Weapons page (Claude, user request): cards with each gun's name and level; tapping one opens its details
+-- on the right (picture, description, stats) with EQUIP / EQUIPPED / UNLOCKS AT LV. N at the bottom.
+local descriptions = {
+	StarterSMG = "Your trusty first gun. Fast fire and a quick reload for any wave.",
+	CompactUzi = "Tiny and furious. Sprays bullets super fast up close.",
+	PumpShotgun = "Blasts a cloud of pellets. Get close and pump away!",
+	HarpoonGun = "Spears a brainrot with a big bolt, then reels it back in.",
+	Musket = "One huge old-school shot. Slow to load, but it hits hard.",
+	Crossbow = "Quiet bolts with long range. Line up the shot and let it fly.",
+	DualGlocks = "A pistol in each hand. Twice the shots, twice the fun.",
+	ShotgunRevolver = "A revolver loaded with shotgun shells. Big punch, small gun.",
+	PaintballMarker = "The ultimate splat. Paint the arena with rapid colourful shots.",
+}
 local list = Instance.new("ScrollingFrame")
 list.Name = "WeaponList"
-list.Size = UDim2.fromScale(1, 1)
+list.Size = UDim2.new(1, -286, 1, 0)
 list.BackgroundTransparency = 1
 list.BorderSizePixel = 0
 list.ScrollBarThickness = 8
@@ -582,80 +781,163 @@ list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 list.CanvasSize = UDim2.new()
 list.Parent = pages.WEAPONS
 local grid = Instance.new("UIGridLayout")
-grid.CellSize = UDim2.fromOffset(212, 236)
-grid.CellPadding = UDim2.fromOffset(12, 12)
+grid.CellSize = UDim2.fromOffset(158, 170)
+grid.CellPadding = UDim2.fromOffset(10, 10)
 grid.SortOrder = Enum.SortOrder.LayoutOrder
 grid.Parent = list
 local gridPad = Instance.new("UIPadding")
 gridPad.PaddingTop = UDim.new(0, 4)
 gridPad.PaddingLeft = UDim.new(0, 4)
+gridPad.PaddingBottom = UDim.new(0, 6)
 gridPad.Parent = list
 local cards = {}
+local viewing -- weapon shown in the details panel
 local function statsLine(config)
 	return if config.ReelsBolt then string.format("%d DAMAGE  •  REELS IN", config.Damage)
 		elseif config.MagazineSize == 1 then string.format("%d DAMAGE  •  1 SHOT", config.Damage)
 		elseif config.Pellets then string.format("%d × %d PELLETS", config.Damage, config.Pellets)
 		else string.format("%d DAMAGE  •  %d ROUNDS", config.Damage, config.MagazineSize)
 end
+local function fitText(label, maxSize)
+	label.TextScaled = true
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = maxSize
+	limit.Parent = label
+end
 for i, id in ids do
 	local config = configs[id]
-	local card = frame(list, id, UDim2.fromOffset(212, 236), P.White)
+	local card = chunky(list, id, UDim2.fromOffset(158, 170), P.White, function()
+		showDetails(id)
+	end)
 	card.LayoutOrder = i
-	corner(card, Theme.CornerCard)
-	Theme.inkBorder(card)
-	local window = frame(card, "Window", UDim2.new(1, -20, 0, 100), P.HudShade)
+	local window = frame(card, "Window", UDim2.fromOffset(138, 80), P.HudShade)
 	window.Position = UDim2.fromOffset(10, 10)
 	corner(window, 12)
-	local preview = gunPreview(window, id, UDim2.fromOffset(192, 100))
+	local preview = gunPreview(window, id, UDim2.fromOffset(138, 80))
 	preview.Size = UDim2.fromScale(1, 1)
-	local name = text(card, "Name", config.DisplayName, "Body", P.Ink)
-	name.Position = UDim2.fromOffset(6, 114)
-	name.Size = UDim2.new(1, -12, 0, 26)
+	local lockShade = frame(window, "Locked", UDim2.fromScale(1, 1), P.Ink, 0.35)
+	corner(lockShade, 12)
+	icon(lockShade, "LOCK", P.White, 30).Position = UDim2.fromOffset(54, 25)
+	local check = frame(card, "Equipped", UDim2.fromOffset(30, 30), P.Gold)
+	check.Position = UDim2.fromOffset(122, 4)
+	corner(check, 15)
+	Theme.inkBorder(check, 2)
+	icon(check, "CHECK", P.Ink, 22).Position = UDim2.fromOffset(4, 4)
+	local name = text(card, "Name", config.DisplayName, "Small", P.Ink)
+	name.Position = UDim2.fromOffset(8, 94)
+	name.Size = UDim2.new(1, -16, 0, 26)
 	name:FindFirstChild("TextStroke").Thickness = 0
-	local stats = text(card, "Stats", statsLine(config), "Micro", P.Ink)
-	stats.Position = UDim2.fromOffset(6, 142)
-	stats.Size = UDim2.new(1, -12, 0, 18)
-	stats:FindFirstChild("TextStroke").Thickness = 0
-	local action = chunky(card, "Action", UDim2.new(1, -20, 0, 52), P.Lime, function()
-		if (player:GetAttribute("Level") or 1) >= config.UnlockLevel then
-			selectWeapon:FireServer(id)
-		end
-	end)
-	action.Position = UDim2.fromOffset(10, 172)
-	local actionIcon = frame(action, "IconHolder", UDim2.fromOffset(30, 30), Color3.new(), 1)
-	actionIcon.Position = UDim2.fromOffset(10, 9)
-	local actionText = text(action, "Label", "EQUIP", "Body", P.White)
-	actionText.Position = UDim2.fromOffset(36, 4)
-	actionText.Size = UDim2.new(1, -44, 1, -10)
-	cards[id] = { card = card, button = action, label = actionText, iconHolder = actionIcon, state = nil }
+	fitText(name, 20)
+	local levelPill = frame(card, "Level", UDim2.fromOffset(110, 30), P.Lime)
+	levelPill.AnchorPoint = Vector2.new(0.5, 0)
+	levelPill.Position = UDim2.new(0.5, 0, 0, 126)
+	corner(levelPill, 15)
+	Theme.inkBorder(levelPill, 2)
+	local levelText = text(levelPill, "Label", "LV " .. config.UnlockLevel, "Small", P.White)
+	levelText.Size = UDim2.fromScale(1, 1)
+	cards[id] = { card = card, lock = lockShade, check = check, pill = levelPill, levelText = levelText, state = nil }
 end
+
+-- details panel on the right
+local details = frame(pages.WEAPONS, "Details", UDim2.new(0, 276, 1, 0), P.White)
+details.Position = UDim2.new(1, -276, 0, 0)
+corner(details, Theme.CornerCard)
+Theme.inkBorder(details)
+local detailWindow = frame(details, "Window", UDim2.new(1, -24, 0, 104), P.HudShade)
+detailWindow.Position = UDim2.fromOffset(12, 12)
+corner(detailWindow, 12)
+local detailPreviews = {}
+for _, id in ids do
+	detailPreviews[id] = gunPreview(detailWindow, id, UDim2.fromOffset(252, 104))
+	detailPreviews[id].Size = UDim2.fromScale(1, 1)
+end
+local detailName = text(details, "Name", "STARTER SMG", "CardTitle", P.Ink, Enum.TextXAlignment.Left)
+detailName.Position = UDim2.fromOffset(14, 122)
+detailName.Size = UDim2.new(1, -28, 0, 34)
+detailName:FindFirstChild("TextStroke").Thickness = 0
+fitText(detailName, 30)
+local detailLevel = text(details, "Level", "LEVEL 1 WEAPON", "Caption", P.Orange, Enum.TextXAlignment.Left)
+detailLevel.Position = UDim2.fromOffset(14, 156)
+detailLevel.Size = UDim2.new(1, -28, 0, 22)
+detailLevel:FindFirstChild("TextStroke").Thickness = 0
+local detailText = text(details, "Description", "", "Small", P.Ink, Enum.TextXAlignment.Left)
+detailText.Position = UDim2.fromOffset(14, 182)
+detailText.Size = UDim2.new(1, -28, 1, -276)
+detailText.TextWrapped = true
+detailText.TextYAlignment = Enum.TextYAlignment.Top
+detailText:FindFirstChild("TextStroke").Thickness = 0
+local detailStats = text(details, "Stats", "", "Caption", P.Ink, Enum.TextXAlignment.Left)
+detailStats.Position = UDim2.new(0, 14, 1, -90)
+detailStats.Size = UDim2.new(1, -28, 0, 20)
+detailStats:FindFirstChild("TextStroke").Thickness = 0
+local action = chunky(details, "Action", UDim2.new(1, -24, 0, 52), P.Lime, function()
+	if viewing and (player:GetAttribute("Level") or 1) >= configs[viewing].UnlockLevel then
+		selectWeapon:FireServer(viewing)
+	end
+end)
+action.Position = UDim2.new(0, 12, 1, -64)
+local actionIcon = frame(action, "IconHolder", UDim2.fromOffset(30, 30), Color3.new(), 1)
+actionIcon.Position = UDim2.fromOffset(10, 11)
+local actionText = text(action, "Label", "EQUIP", "Body", P.White)
+actionText.Position = UDim2.fromOffset(36, 0)
+actionText.Size = UDim2.new(1, -44, 1, 0)
+local actionState
+
+showDetails = function(id)
+	viewing = id
+	local config = configs[id]
+	for key, view in detailPreviews do
+		view.Visible = key == id
+	end
+	detailName.Text = string.upper(config.DisplayName)
+	detailLevel.Text = if config.UnlockLevel <= 1 then "STARTER WEAPON" else "LEVEL " .. config.UnlockLevel .. " WEAPON"
+	detailText.Text = descriptions[id] or ""
+	detailStats.Text = statsLine(config)
+	for key, c in cards do
+		local stroke = c.card:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			stroke.Color = if key == id then P.Orange else P.Ink
+			stroke.Thickness = if key == id then 5 else 3
+		end
+	end
+	actionState = nil
+	pop(details, 0.92)
+end
+
 local function setCardState(id, state)
 	local c = cards[id]
-	if c.state == state then
+	if c.state ~= state then
+		c.state = state
+		c.lock.Visible = state == "locked"
+		c.check.Visible = state == "equipped"
+		c.pill.BackgroundColor3 = if state == "locked" then P.Disabled elseif state == "equipped" then P.Gold else P.Lime
+		c.levelText.TextColor3 = if state == "locked" or state == "equipped" then P.Ink else P.White
+		c.levelText:FindFirstChild("TextStroke").Thickness = if state == "equip" then 2 else 0
+	end
+	if id ~= viewing or actionState == state then
 		return
 	end
-	c.state = state
-	c.iconHolder:ClearAllChildren()
+	actionState = state
+	actionIcon:ClearAllChildren()
 	if state == "equip" then
-		setButtonColor(c.button, P.Lime)
-		c.label.Text = "EQUIP"
-		c.label.TextColor3 = P.White
+		setButtonColor(action, P.Lime)
+		actionText.Text = "EQUIP"
+		actionText.TextColor3 = P.White
+		actionText.TextSize = Theme.textSize("Body", false)
 	elseif state == "equipped" then
-		setButtonColor(c.button, P.Gold)
-		c.label.Text = "EQUIPPED"
-		c.label.TextColor3 = P.Ink
-		icon(c.iconHolder, "CHECK", P.Ink, 28)
+		setButtonColor(action, P.Gold)
+		actionText.Text = "EQUIPPED"
+		actionText.TextColor3 = P.Ink
+		actionText.TextSize = Theme.textSize("Body", false)
+		icon(actionIcon, "CHECK", P.Ink, 28)
 	else
-		setButtonColor(c.button, P.Disabled)
-		c.label.Text = "UNLOCKS AT LV. " .. configs[id].UnlockLevel
-		c.label.TextColor3 = P.Ink
-		c.label.TextSize = 16
-		icon(c.iconHolder, "LOCK", P.Ink, 26)
+		setButtonColor(action, P.Disabled)
+		actionText.Text = "UNLOCKS AT LV. " .. configs[id].UnlockLevel
+		actionText.TextColor3 = P.Ink
+		actionText.TextSize = 16
+		icon(actionIcon, "LOCK", P.Ink, 26)
 	end
-	if state ~= "locked" then
-		c.label.TextSize = Theme.textSize("Body", false)
-	end
-	c.label:FindFirstChild("TextStroke").Thickness = if state == "equip" then 2 else 0
+	actionText:FindFirstChild("TextStroke").Thickness = if state == "equip" then 2 else 0
 end
 
 -- Progress page
@@ -810,47 +1092,58 @@ local function relayout()
 	local forced = player:GetAttribute("HUDLayout")
 	phone = if forced == "phone" then true
 		elseif forced == "desktop" then false
-		else Layout.get().IsPhone or (UIS.TouchEnabled and not UIS.KeyboardEnabled)
-	local s = math.clamp(math.min(abs.X / (if phone then 900 else 1280), abs.Y / (if phone then 500 else 720)), 0.45, 1.5)
+		else (UIS.TouchEnabled and not UIS.KeyboardEnabled) -- Claude: a short Studio / PC window keeps the desktop layout
+	-- Claude: smaller design size on desktop = bigger HUD (user: "make the UI bigger")
+	local s = math.clamp(math.min(abs.X / (if phone then 860 else 1000), abs.Y / (if phone then 480 else 560)), 0.45, 1.7)
 	canvasScale.Scale = s
 	root.Size = UDim2.fromOffset(abs.X / s, abs.Y / s)
 	if phone then
 		-- thumbstick bottom-left and jump / FIRE bottom-right stay clear
 		for i, name in menuOrder do
-			menuButtons[name].Position = UDim2.fromOffset(12, 76 + (i - 1) * 64)
+			menuButtons[name].Position = UDim2.fromOffset(12, 132 + (i - 1) * 86)
 		end
 		xpPanel.Position = UDim2.new(1, -272, 0, 8)
 		board.AnchorPoint = Vector2.new(0.5, 1)
 		board.Position = UDim2.new(0.5, 0, 1, -14)
 		tally.Position = UDim2.fromOffset(10, 4)
-		hp.Size = UDim2.fromOffset(260, 56)
+		layoutVitals(270)
+		hp.AnchorPoint = Vector2.new(0, 0)
 		hp.Position = UDim2.fromOffset(10, 66)
-		hpTrack.Size = UDim2.fromOffset(134, 24)
-		ammo.Position = UDim2.new(1, -292, 0, 8)
-		slot.Visible = false
+		ammo.Position = UDim2.new(1, -292, 0, 82)
 	else
 		for i, name in menuOrder do
-			menuButtons[name].Position = UDim2.new(0, 24, 0.5, -134 + (i - 1) * 70)
+			menuButtons[name].Position = UDim2.new(0, 20, 0.5, -272 + (i - 1) * 86) -- above the Spectate button
 		end
 		xpPanel.Position = UDim2.new(1, -284, 0, 18)
 		board.AnchorPoint = Vector2.new(0.5, 1)
 		board.Position = UDim2.new(0.5, 0, 1, -30)
 		tally.Position = UDim2.fromOffset(18, 10)
-		hp.Size = UDim2.fromOffset(300, 62)
-		hp.Position = UDim2.new(0, 24, 1, -86)
-		hpTrack.Size = UDim2.fromOffset(170, 26)
+		-- Claude: vitals bottom-centre (visual reference); the weapon slot sits beside the ammo panel
+		layoutVitals(420)
+		hp.AnchorPoint = Vector2.new(0.5, 1)
+		hp.Position = UDim2.new(0.5, 0, 1, -24)
 		ammo.Position = UDim2.new(1, -304, 1, -128)
 	end
-	topPill.Position = UDim2.new(0.5, 0, 0, 10)
+	topPill.Position = UDim2.new(0.5, 0, 0, -36) -- Claude: one step higher, up in the empty middle of the top bar
 	wavePop.Position = UDim2.new(0.5, 0, 0.32, 0)
-	slot.Position = UDim2.new(0.5, -88, 1, -128)
+	slot.Position = if phone then UDim2.new(0.5, -88, 1, -128) else UDim2.new(1, -492, 1, -128)
+	bossBar.Position = UDim2.new(0.5, 0, 0, 26)
+	bossBar.Size = UDim2.fromOffset(if phone then 380 else 480, 60)
 	menu.Position = UDim2.fromScale(0.5, 0.52)
-	menu.Size = if phone then UDim2.fromOffset(700, 430) else UDim2.fromOffset(720, 460)
-	toast.Position = UDim2.new(0.5, 0, 0, 72)
+	menu.Size = if phone then UDim2.fromOffset(820, 430) else UDim2.fromOffset(820, 470)
+	menuScale.Scale = if phone then 1 else 1.08
+	toast.Position = UDim2.new(0.5, 0, 0, 30)
 	unlockPopup.Position = UDim2.fromScale(0.5, 0.48)
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout)
 player:GetAttributeChangedSignal("HUDLayout"):Connect(relayout)
+-- (Studio testing: set the player attribute HUDOpenPage to MAP / WEAPONS / PROGRESS / AUDIO to open a page)
+player:GetAttributeChangedSignal("HUDOpenPage"):Connect(function()
+	local page = player:GetAttribute("HUDOpenPage")
+	if menuNames[page] then
+		openPage(page)
+	end
+end)
 Layout.Changed:Connect(relayout)
 relayout()
 
@@ -887,7 +1180,7 @@ local function waveBounce(n)
 			end
 			local info = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 			TweenService:Create(wavePopScale, info, { Scale = 0.3 }):Play()
-			TweenService:Create(wavePop, info, { Position = UDim2.new(0.5, 0, 0, 36), TextTransparency = 1 }):Play()
+			TweenService:Create(wavePop, info, { Position = UDim2.new(0.5, 0, 0, -10), TextTransparency = 1 }):Play()
 			TweenService:Create(wavePop:FindFirstChild("TextStroke"), info, { Transparency = 1 }):Play()
 			task.delay(0.42, function()
 				if popToken == token then
@@ -934,13 +1227,18 @@ UIS.InputBegan:Connect(function(input, processed)
 	if input.KeyCode == Enum.KeyCode.One then
 		selectWeapon:FireServer(player:GetAttribute("SelectedWeapon") or "StarterSMG")
 	elseif input.KeyCode == Enum.KeyCode.Escape then
-		menu.Visible = false
+		closeMenu()
 	end
 end)
 
 local lastLevel = player:GetAttribute("Level") or 1
+local wasInMatch = false
 local reloadStarted, wasReloading = 0, false
 local clock = 0
+-- Claude (Nov 2026 polish): last shown values, so bars ease and numbers pop only when something changes
+local hpShown, xpShown, xpLast, levelLast = 1, -1, nil, nil
+local bossShown, bossModel, waveShown, countShown, ammoShown = 1, nil, -1, nil, nil
+local pulseAt, pulseHigh, lowOn = 0, false, false
 RunService.Heartbeat:Connect(function(dt)
 	clock += dt
 	if clock < 0.1 then
@@ -964,12 +1262,15 @@ RunService.Heartbeat:Connect(function(dt)
 	-- what is on screen where
 	shade.Visible = menu.Visible
 	for _, name in menuOrder do
-		menuButtons[name].Visible = not inMatch
+		menuButtons[name].Visible = not inMatch or name == "WEAPONS" -- Claude: switch guns mid-match
 	end
-	xpPanel.Visible = not inMatch
 	board.Visible = not inMatch
-	if inMatch then
-		menu.Visible = false
+	if inMatch ~= wasInMatch then
+		wasInMatch = inMatch
+		if inMatch or selectedPage ~= "WEAPONS" then
+			menu.Visible = false
+		end
+		hideTip()
 	end
 
 	-- level + XP
@@ -977,7 +1278,20 @@ RunService.Heartbeat:Connect(function(dt)
 	levelLabel.Text = tostring(level)
 	levelLabel.TextSize = if level >= 1000 then 17 elseif level >= 100 then 21 else Theme.textSize("HudNumber", false)
 	xpLabel.Text = if maxed then "MAX LEVEL" else string.format("%d / %d", xp, required)
-	xpFill.Size = UDim2.fromScale(if maxed then 1 else math.clamp(xp / math.max(required, 1), 0, 1), 1)
+	local xpRatio = if maxed then 1 else math.clamp(xp / math.max(required, 1), 0, 1)
+	if xpRatio ~= xpShown then
+		xpShown = xpRatio
+		barTo(xpFill, xpRatio, 0.35)
+	end
+	if xpLast ~= nil and inMatch and not maxed then
+		if level == levelLast and xp > xpLast then
+			floatText(string.format("+%d XP", xp - xpLast), P.Gold)
+			pop(badge, 1.18)
+		elseif level > levelLast then
+			pop(badge, 1.4)
+		end
+	end
+	xpLast, levelLast = xp, level
 
 	-- Board Train subtitle from the live round state
 	boardSub.Text = if afk then "Tap to get on the next train"
@@ -993,6 +1307,10 @@ RunService.Heartbeat:Connect(function(dt)
 		topCaption.Text = string.format("WAVE %d STARTS IN", wave)
 		topCaption.TextColor3 = P.Cream
 		countText.Text = tostring(seconds)
+		if countShown ~= seconds then
+			countShown = seconds
+			pop(countBadge, 1.3)
+		end
 		topPill.Size = UDim2.fromOffset(300, 54)
 	elseif phase == "WaveCleared" then
 		topCaption.Text = string.format("WAVE %d CLEARED!", wave)
@@ -1001,9 +1319,25 @@ RunService.Heartbeat:Connect(function(dt)
 	else
 		topCaption.Text = string.format("WAVE %d", wave)
 		topCaption.TextColor3 = P.Gold
-		topPill.Size = UDim2.fromOffset(150, 44)
+		topPill.Size = UDim2.fromOffset(190, 54)
 	end
-	topCaption.Size = if countingDown then UDim2.new(1, -60, 1, 0) else UDim2.new(1, -20, 1, 0)
+	local inWave = phase == "Wave"
+	topCaption.Size = if countingDown then UDim2.new(1, -60, 1, 0) elseif inWave then UDim2.new(1, -20, 1, -12) else UDim2.new(1, -20, 1, 0)
+	waveTrack.Visible = inWave
+	local enemyFolder = workspace:FindFirstChild("ActiveEnemies")
+	if inWave and enemyFolder then
+		local total = enemyFolder:GetAttribute("TotalEnemies") or 0
+		local left = enemyFolder:GetAttribute("RemainingEnemies") or total
+		local done = if total > 0 then math.clamp(1 - left / total, 0, 1) else 0
+		if done ~= waveShown then
+			if done < waveShown then
+				waveFill.Size = UDim2.fromScale(done, 1)
+			else
+				barTo(waveFill, done, 0.25)
+			end
+			waveShown = done
+		end
+	end
 
 	-- brainrots left per kind (from the server's wave counts)
 	local folder = workspace:FindFirstChild("ActiveEnemies")
@@ -1021,6 +1355,9 @@ RunService.Heartbeat:Connect(function(dt)
 				entry.holder.Visible = true
 				if entry.last ~= value then
 					entry.count.Text = tostring(value)
+					if entry.last > value then
+						pop(entry.count, 1.35)
+					end
 					entry.last = value
 				end
 			end
@@ -1038,7 +1375,70 @@ RunService.Heartbeat:Connect(function(dt)
 	local low = health > 0 and health / maxHealth < 0.3
 	hp.Visible = inMatch
 	hpLabel.Text = tostring(math.ceil(health))
-	hpFill.Size = UDim2.fromScale(math.clamp(health / math.max(maxHealth, 1), 0, 1), 1)
+	local hpRatio = math.clamp(health / math.max(maxHealth, 1), 0, 1)
+	if hpRatio ~= hpShown then
+		local dropped = hpRatio < hpShown and inMatch
+		local lost = hpShown - hpRatio
+		hpShown = hpRatio
+		barTo(hpFill, hpRatio, 0.15)
+		if dropped then
+			hitFlash(math.clamp(0.4 + lost * 2, 0.4, 0.8))
+			pop(hpLabel, 1.25)
+			task.delay(0.35, function()
+				barTo(hpGhost, hpShown, 0.4)
+			end)
+		else
+			barTo(hpGhost, hpRatio, 0.15)
+		end
+	end
+	-- low health: the red edges breathe (off with reduced motion)
+	local lowNow = low and inMatch and not REDUCED()
+	if lowNow and os.clock() >= math.max(pulseAt, flashUntil) then
+		pulseHigh = not pulseHigh
+		pulseAt = os.clock() + 0.55
+		lowOn = true
+		setVignette(if pulseHigh then 0.45 else 0.75, 0.55, Enum.EasingStyle.Sine)
+	elseif not lowNow and lowOn then
+		lowOn = false
+		setVignette(1, 0.3)
+	end
+
+	-- boss bar
+	local boss, bossHumanoid
+	if inMatch and folder then
+		for kind in BOSS_KINDS do
+			if (folder:GetAttribute("Left_" .. kind) or 0) > 0 then
+				local model = folder:FindFirstChild(kind)
+				local h = model and model:FindFirstChildOfClass("Humanoid")
+				if h and h.Health > 0 and model:GetAttribute("Spawning") ~= true then
+					boss, bossHumanoid = model, h
+				end
+			end
+		end
+	end
+	if boss then
+		local ratio = math.clamp(bossHumanoid.Health / math.max(bossHumanoid.MaxHealth, 1), 0, 1)
+		if boss ~= bossModel then
+			bossModel = boss
+			bossShown = ratio
+			bossName.Text = string.upper(boss:GetAttribute("CharacterName") or boss.Name)
+			bossFill.Size = UDim2.fromScale(ratio, 1)
+			bossGhost.Size = UDim2.fromScale(ratio, 1)
+			bossBar.Visible = true
+			pop(bossBar, 0.5)
+		elseif ratio ~= bossShown then
+			bossShown = ratio
+			barTo(bossFill, ratio, 0.12)
+			task.delay(0.3, function()
+				barTo(bossGhost, bossShown, 0.4)
+			end)
+		end
+		bossValue.Text = string.format("%d / %d", math.ceil(bossHumanoid.Health), bossHumanoid.MaxHealth)
+	elseif bossModel then
+		bossModel = nil
+		bossBar.Visible = false
+	end
+	toast.Position = UDim2.new(0.5, 0, 0, if bossBar.Visible then 94 else 30)
 	hpFill.BackgroundColor3 = if low then P.Coral else P.Lime
 	hpLabel.TextColor3 = if low then P.Coral else P.White
 	hpLow.Visible = low
@@ -1066,6 +1466,10 @@ RunService.Heartbeat:Connect(function(dt)
 		ammoName.Text = string.upper(if config then config.DisplayName else shared.displayName)
 		local lowAmmo = amount <= maximum * 0.2
 		ammoCount.Text = string.format('<font color="#%s">%d</font><font size="26"> / %d</font>', if lowAmmo then P.Coral:ToHex() else "FFFFFF", amount, maximum)
+		if ammoShown ~= nil and amount < ammoShown and not REDUCED() then
+			pop(ammoCount, 1.1)
+		end
+		ammoShown = amount
 		if reloading and not wasReloading then
 			reloadStarted = os.clock()
 		end
@@ -1086,7 +1490,7 @@ RunService.Heartbeat:Connect(function(dt)
 
 	-- the one equipped-weapon slot
 	local active = if configs[weaponId or selected] then (weaponId or selected) else "StarterSMG"
-	slot.Visible = inMatch and not phone and not shared
+	slot.Visible = inMatch and not shared
 	slotName.Text = string.upper(if shared then shared.displayName else configs[active].DisplayName)
 	for id, view in slotPreviews do
 		view.Visible = id == active
