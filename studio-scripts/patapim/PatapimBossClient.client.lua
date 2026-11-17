@@ -131,7 +131,7 @@ local function shakeFrom(at, strength, range)
 end
 
 -- pebbles hopping out of the ground (or, with `wood`, splinters of bark flying off the torn tree)
-local function spawnRock(at, power, wood)
+local function spawnRock(at, power, wood, floorY)
 	local size = math.random() * 0.35 + 0.25
 	local p = newPart("Pebble", Enum.PartType.Block, Vector3.new(size, size * 0.8, size), Color3.fromRGB(110 + math.random(-15, 15), 96, 82), Enum.Material.Slate)
 	if wood then
@@ -143,7 +143,8 @@ local function spawnRock(at, power, wood)
 	p.Parent = fx
 	local a = math.random() * math.pi * 2
 	local vel = Vector3.new(math.cos(a) * (2 + math.random() * 4) * power, (5 + math.random() * 7) * power, math.sin(a) * (2 + math.random() * 4) * power)
-	table.insert(rocks, { part = p, from = at, vel = vel, t0 = os.clock(), spin = Vector3.new(math.random() * 8, math.random() * 8, 0) })
+	-- floorY: where it lands (splinters from up the tree fall all the way down instead of vanishing mid-air)
+	table.insert(rocks, { part = p, from = at, vel = vel, t0 = os.clock(), spin = Vector3.new(math.random() * 8, math.random() * 8, 0), floor = floorY })
 end
 
 local function dustEmitter(parent, rate)
@@ -280,14 +281,14 @@ end
 -- reach out, leaves sprout, it shakes, then he tears himself out of the front and the tree sinks away.
 ------------------------------------------------------------------------------------------------------------
 local STRANDS = 8
-local TREE_BACK = 9 -- studs between the tree's middle (where he starts, hidden inside) and where he ends up standing
+local TREE_BACK = 11.5 -- studs between the tree's middle (where he starts, hidden inside) and where he ends up standing
 local STRAND_SEGS = 9
 local LEAVES = 26
 
 local function makeTree(center, height, facing)
 	local m = Instance.new("Model")
 	m.Name = "PatapimTree"
-	local t = { model = m, center = center, height = height, facing = facing, strands = {}, roots = {}, branches = {}, leaves = {}, falling = {} }
+	local t = { model = m, center = center, height = height, facing = facing, strands = {}, roots = {}, branches = {}, leaves = {}, falling = {}, blown = {} }
 	t.mound = newPart("Mound", Enum.PartType.Ball, Vector3.new(1, 1, 1), Color3.fromRGB(92, 68, 46), Enum.Material.Ground)
 	t.mound.Parent = m
 	t.crack = newPart("Crack", Enum.PartType.Cylinder, Vector3.new(0.1, 1, 1), Color3.fromRGB(40, 30, 22), Enum.Material.Slate)
@@ -334,7 +335,7 @@ local function makeTree(center, height, facing)
 		local up = rng:NextNumber(-0.25, 1)
 		local p = newPart("Leaf", Enum.PartType.Ball, Vector3.new(1, 1, 1), if l % 3 == 0 then LEAF_D else LEAF_L, Enum.Material.Grass, 1)
 		p.Parent = m
-		t.leaves[l] = { part = p, a = a, up = up, out = rng:NextNumber(0.55, 1.05), size = rng:NextNumber(3.2, 5.2), popAt = rng:NextNumber(3.0, 4.3) }
+		t.leaves[l] = { part = p, a = a, up = up, out = rng:NextNumber(0.55, 1.05), size = rng:NextNumber(4.4, 7), popAt = rng:NextNumber(3.0, 4.3) }
 	end
 	t.dust = Instance.new("Attachment")
 	t.dust.WorldPosition = center + Vector3.new(0, 0.5, 0)
@@ -358,9 +359,9 @@ local function updateTree(t, T, reveal, total)
 	local front = Vector3.new(t.facing.X, 0, t.facing.Z)
 	-- 1) the ground cracks and a mound of dirt pushes up, a sapling pokes out
 	local mound = smooth(T / 0.6) * (1 - sink)
-	t.mound.Size = Vector3.new(9, 3, 9) * math.max(0.05, mound)
+	t.mound.Size = Vector3.new(12, 4, 12) * math.max(0.05, mound)
 	t.mound.CFrame = CFrame.new(c + Vector3.new(0, -0.6, 0))
-	t.crack.Size = Vector3.new(0.1, 13 * mound + 0.1, 13 * mound + 0.1)
+	t.crack.Size = Vector3.new(0.1, 17 * mound + 0.1, 17 * mound + 0.1)
 	t.crack.CFrame = CFrame.new(c + Vector3.new(0, 0.06, 0)) * CFrame.Angles(0, 0, math.rad(90))
 	local sap = smooth(T / 0.8) * (1 - grow)
 	t.sapling.Size = Vector3.new(math.max(0.1, 4 * sap), 0.6, 0.6)
@@ -374,7 +375,7 @@ local function updateTree(t, T, reveal, total)
 	local top = H * 0.78 * grow
 	-- the core: thick at the bottom, narrower above; it splits apart with the front roots
 	local coreH = math.max(0.1, top * 0.55)
-	local coreD = 11 * (0.4 + 0.6 * grow) -- wide enough to hide him completely inside
+	local coreD = 14.5 * (0.4 + 0.6 * grow) -- wide enough to hide him completely inside
 	t.core.Size = Vector3.new(coreH, coreD, coreD)
 	t.core.CFrame = CFrame.new(c + Vector3.new(0, coreH / 2, 0) + down) * CFrame.Angles(0, 0, math.rad(90))
 	t.core.Transparency = if grow < 0.02 then 1 else 0
@@ -384,8 +385,8 @@ local function updateTree(t, T, reveal, total)
 	t.coreTop.Transparency = if grow < 0.02 then 1 else 0
 	-- the tear: a crack down the front of the trunk (ground to his shoulders) that splits open, its two bark
 	-- flaps hinged at the edges and peeling outwards as he squeezes through
-	local tearH = 15 * crack
-	local tearW = 0.25 + 7.5 * split
+	local tearH = 20 * crack
+	local tearW = 0.25 + 10 * split
 	local rim = c + front * (coreD / 2 + 0.05) + Vector3.new(0, tearH / 2, 0) + down
 	local facing = CFrame.lookAt(rim, rim + front)
 	t.tear.Size = Vector3.new(math.max(0.1, tearW), math.max(0.1, tearH), 0.3)
@@ -394,8 +395,8 @@ local function updateTree(t, T, reveal, total)
 	for i, flap in t.flaps do
 		local side = if i == 1 then -1 else 1
 		local swing = math.rad(80) * split + math.noise(T * 12, i) * 0.08 * split * (1 - split)
-		flap.Size = Vector3.new(3.4, math.max(0.1, tearH * 0.95), 0.7)
-		flap.CFrame = facing * CFrame.new(side * tearW / 2, 0, -0.1) * CFrame.Angles(0, side * swing, 0) * CFrame.new(side * 1.7, 0, 0)
+		flap.Size = Vector3.new(4.4, math.max(0.1, tearH * 0.95), 0.8)
+		flap.CFrame = facing * CFrame.new(side * tearW / 2, 0, -0.1) * CFrame.Angles(0, side * swing, 0) * CFrame.new(side * 2.2, 0, 0)
 		flap.Transparency = if split > 0.01 and sink < 1 then 0 else 1
 	end
 	for s, strand in t.strands do
@@ -407,7 +408,7 @@ local function updateTree(t, T, reveal, total)
 		for j = 0, STRAND_SEGS do
 			local u = j / STRAND_SEGS
 			local y = top * u
-			local r = (6.4 - 2.2 * u) * (1 + 0.1 * math.sin(u * 7 + s))
+			local r = (8.3 - 2.9 * u) * (1 + 0.1 * math.sin(u * 7 + s))
 			local a = a0 + twist * u + shiver * 0.06
 			local p = c + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
 			-- the roots in front bend aside round the hole he forces through (only round his body, the rest of
@@ -421,19 +422,30 @@ local function updateTree(t, T, reveal, total)
 			p += down
 			if prev then
 				local seg = strand.segs[j]
-				local d = (2.5 - 1.2 * u) * (0.35 + 0.65 * grow)
+				local d = (3.2 - 1.5 * u) * (0.35 + 0.65 * grow)
 				seg.Size = Vector3.new((p - prev).Magnitude + 0.5, d, d)
 				seg.CFrame = rodCFrame(prev, p)
-				seg.Transparency = if grow < 0.02 then 1 else 0
+				-- (user: "he walks through a root, make it blow off"): any piece of root across the front of the
+				-- tear, in his way, snaps and is blown off as he bursts out
+				local mid = (prev + p) / 2 - (c + down)
+				local inPath = split > 0.03 and mid:Dot(front) > 0.5 and math.abs(mid:Dot(Vector3.new(-front.Z, 0, front.X))) < 6.2 and mid.Y < 22
+				seg.Transparency = if grow < 0.02 or inPath then 1 else 0
+				if inPath and not t.blown[seg] then
+					t.blown[seg] = true
+					local at = (prev + p) / 2
+					for _ = 1, 2 do
+						spawnRock(at + Vector3.new(math.random(-8, 8) / 10, math.random(-8, 8) / 10, math.random(-8, 8) / 10), 2.2, true, c.Y + 0.3)
+					end
+				end
 			end
 			prev = p
 		end
 		-- a root flaring out over the ground at the base of each strand
 		local root = t.roots[s]
-		local rlen = 4.5 * grow
-		local from = c + Vector3.new(math.cos(a0) * 4, 0.5, math.sin(a0) * 4) + down
-		local to = c + Vector3.new(math.cos(a0 - 0.25) * (4 + rlen), 0.25, math.sin(a0 - 0.25) * (4 + rlen)) + down
-		root.Size = Vector3.new(math.max(0.1, rlen + 0.4), 1.1 * grow + 0.05, 1.1 * grow + 0.05)
+		local rlen = 6 * grow
+		local from = c + Vector3.new(math.cos(a0) * 5.5, 0.6, math.sin(a0) * 5.5) + down
+		local to = c + Vector3.new(math.cos(a0 - 0.25) * (5.5 + rlen), 0.3, math.sin(a0 - 0.25) * (5.5 + rlen)) + down
+		root.Size = Vector3.new(math.max(0.1, rlen + 0.4), 1.4 * grow + 0.05, 1.4 * grow + 0.05)
 		root.CFrame = rodCFrame(from, to)
 		root.Transparency = if grow < 0.02 then 1 else 0
 	end
@@ -441,8 +453,8 @@ local function updateTree(t, T, reveal, total)
 	local reach = smooth((T - 2.4) / 1.4)
 	local crown = c + Vector3.new(0, top, 0) + down
 	for _, b in t.branches do
-		local tip = crown + Vector3.new(math.cos(b.a) * 6.5 * reach, 3 * reach, math.sin(b.a) * 6.5 * reach)
-		b.part.Size = Vector3.new(math.max(0.1, (tip - crown).Magnitude), 0.9, 0.9)
+		local tip = crown + Vector3.new(math.cos(b.a) * 9 * reach, 4 * reach, math.sin(b.a) * 9 * reach)
+		b.part.Size = Vector3.new(math.max(0.1, (tip - crown).Magnitude), 1.2, 1.2)
 		b.part.CFrame = rodCFrame(crown, tip)
 		b.part.Transparency = if reach < 0.03 then 1 else 0
 	end
@@ -450,7 +462,7 @@ local function updateTree(t, T, reveal, total)
 	for _, l in t.leaves do
 		local k = math.clamp((T - l.popAt) / 0.35, 0, 1)
 		local pop = if k < 1 then math.sin(k * math.pi * 0.5) * (1 + 0.25 * math.sin(k * math.pi)) else 1
-		local pos = crown + Vector3.new(math.cos(l.a) * 7 * l.out, 2 + l.up * 5, math.sin(l.a) * 7 * l.out)
+		local pos = crown + Vector3.new(math.cos(l.a) * 9.5 * l.out, 2.5 + l.up * 6.5, math.sin(l.a) * 9.5 * l.out)
 		if split > 0 and l.out > 0.95 then
 			-- a few leaves are shaken loose and fall (the rest stay on: the tree isn't shredded)
 			local fall = math.clamp(T - reveal - l.out * 0.4, 0, 3)
@@ -466,9 +478,9 @@ local function updateTree(t, T, reveal, total)
 		t.tore = true
 		oneShot(SOUND_TEAR, c + Vector3.new(0, 6, 0), 3, 1.1)
 		t.emitter:Emit(50)
-		local holeAt = c + front * 6.5 + Vector3.new(0, 8, 0)
+		local holeAt = c + front * 8 + Vector3.new(0, 10, 0)
 		for _ = 1, 10 do
-			spawnRock(holeAt + Vector3.new(math.random(-20, 20) / 10, math.random(-25, 25) / 10, math.random(-20, 20) / 10), 1.3, true)
+			spawnRock(holeAt + Vector3.new(math.random(-20, 20) / 10, math.random(-25, 25) / 10, math.random(-20, 20) / 10), 1.3, true, c.Y + 0.3)
 		end
 	end
 	-- dust while it grows and while he tears free
@@ -764,7 +776,7 @@ local function animate(s, dt)
 			local h = m:GetAttribute("SpawnHeight") or 18
 			local facing = flat(s.root.CFrame.LookVector).Unit
 			-- the tree grows just behind his spot; he starts inside it and pulls himself out to the front
-			s.tree = makeTree(ground - facing * TREE_BACK, h * 1.45, facing)
+			s.tree = makeTree(ground - facing * TREE_BACK, h * 1.9, facing) -- (user: "make the tree bigger, he's too big")
 		end
 		if s.tree then
 			-- the tree's growth is stretched over the countdown: a sapling at 10, fully grown and shaking at 0
@@ -1086,7 +1098,7 @@ RunService.PreSimulation:Connect(function(dt)
 		local r = rocks[i]
 		local age = t - r.t0
 		local p = r.from + r.vel * age + Vector3.new(0, -40 * age * age / 2, 0)
-		if age > 1.6 or (age > 0.1 and p.Y < r.from.Y) then
+		if age > (if r.floor then 3 else 1.6) or (age > 0.1 and p.Y < (r.floor or r.from.Y)) then
 			r.part:Destroy()
 			table.remove(rocks, i)
 		else
