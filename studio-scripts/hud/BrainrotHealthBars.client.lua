@@ -108,7 +108,7 @@ local function build(enemy)
 	end
 	local boss = enemy:GetAttribute("IsBoss") == true
 	local width = if boss then 180 else 112
-	local barHeight = if boss then 18 else 13
+	local barHeight = if boss then 20 else 16 -- Claude: a little taller so the HP number fits inside
 	local nameSize = if boss then 21 else 16
 
 	local board = Instance.new("BillboardGui")
@@ -144,7 +144,9 @@ local function build(enemy)
 	track.ClipsDescendants = false
 	track.Parent = board
 	round(track)
-	stroke(track, if boss then 3 else 2.5)
+	local trackStroke = stroke(track, if boss then 3 else 2.5)
+	local hitScale = Instance.new("UIScale")
+	hitScale.Parent = track
 
 	-- pale trail that slides down after a hit, so you can see how much the shot took
 	local trail = Instance.new("Frame")
@@ -169,8 +171,27 @@ local function build(enemy)
 	shine.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200))
 	shine.Parent = fill
 
+	-- Claude (Nov 2026, user request): exact hit points inside the bar, e.g. "45 / 60"
+	local hpText = Instance.new("TextLabel")
+	hpText.Name = "HP"
+	hpText.BackgroundTransparency = 1
+	hpText.Size = UDim2.fromScale(1, 1)
+	hpText.Font = Enum.Font.FredokaOne
+	hpText.TextSize = if boss then 14 else 12
+	hpText.TextColor3 = WHITE
+	hpText.ZIndex = 3
+	hpText.Text = ""
+	hpText.Parent = track
+	stroke(hpText, 2)
+
 	board.Parent = gui
 	local state = {
+		hpText = hpText,
+		hpShownText = -1,
+		trackStroke = trackStroke,
+		hitScale = hitScale,
+		flash = 0,
+		lastHealth = humanoid.Health,
 		enemy = enemy,
 		humanoid = humanoid,
 		board = board,
@@ -190,6 +211,90 @@ local function build(enemy)
 		if c.Name == "EnemyHealth" then
 			task.defer(hideServerBar, enemy)
 		end
+	end)
+end
+
+-- Damage numbers (Claude, Nov 2026, user request): every hit throws a number off the brainrot in that
+-- brainrot's own colour. They scatter: random spot, tilt, size and drift, so a spray of bullets looks like
+-- a burst of confetti numbers. Big hits are larger; the killing hit is a big gold number with a "!".
+local TweenService = game:GetService("TweenService")
+local GOLD = Color3.fromRGB(255, 194, 56)
+local MAX_NUMBERS = 45
+local liveNumbers = 0
+local rng = Random.new()
+local kindColor = {} -- kind -> bright version of the brainrot's main colour
+local function colorFor(enemy)
+	local kind = enemy.Name
+	if kindColor[kind] then
+		return kindColor[kind]
+	end
+	local icons = ReplicatedStorage:FindFirstChild("EnemyIcons")
+	local model = (icons and icons:FindFirstChild(kind)) or enemy
+	local tally = {}
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") and p.Transparency < 0.5 then
+			local hue, sat, val = p.Color:ToHSV()
+			if sat > 0.3 and val > 0.3 then
+				local key = math.floor(hue * 24)
+				tally[key] = (tally[key] or 0) + p.Size.X * p.Size.Y * p.Size.Z
+			end
+		end
+	end
+	local best, bestVolume
+	for key, volume in tally do
+		if not bestVolume or volume > bestVolume then
+			best, bestVolume = key, volume
+		end
+	end
+	local c = if best then Color3.fromHSV((best + 0.5) / 24, 0.72, 1) else WHITE
+	kindColor[kind] = c
+	return c
+end
+local function damageNumber(enemy, s, amount, killed)
+	local root = enemy:FindFirstChild("HumanoidRootPart")
+	if not root or amount < 0.5 or liveNumbers >= MAX_NUMBERS then
+		return
+	end
+	liveNumbers += 1
+	local height = heightFor(enemy)
+	local share = math.clamp(amount / math.max(s.humanoid.MaxHealth, 1), 0, 1)
+	local big = killed or share >= 0.25
+	local base = Vector3.new(rng:NextNumber(-1.8, 1.8), height * rng:NextNumber(0.45, 0.9), rng:NextNumber(-1.8, 1.8))
+	local drift = Vector3.new(rng:NextNumber(-1.6, 1.6), rng:NextNumber(2, 3.4), rng:NextNumber(-1.6, 1.6))
+	local board = Instance.new("BillboardGui")
+	board.Name = "DamageNumber"
+	board.Adornee = root
+	board.Size = UDim2.fromOffset(190, 60)
+	board.AlwaysOnTop = true
+	board.LightInfluence = 0
+	board.MaxDistance = 140
+	board.StudsOffsetWorldSpace = base
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.FredokaOne
+	label.Text = tostring(math.max(1, math.round(amount))) .. (if killed then "!" else "")
+	label.TextSize = if killed then 40 elseif big then 34 else rng:NextInteger(22, 29)
+	-- the brainrot's colour, each number a slightly different tint
+	label.TextColor3 = if killed then GOLD else colorFor(enemy):Lerp(WHITE, rng:NextNumber(0, 0.4))
+	local tilt = rng:NextNumber(-18, 18)
+	label.Rotation = tilt
+	label.Parent = board
+	local outline = stroke(label, if big then 3 else 2.5)
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.3
+	scale.Parent = label
+	board.Parent = gui
+	local life = if big then 0.95 else 0.7
+	TweenService:Create(scale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = if big then 1.15 else 1 }):Play()
+	TweenService:Create(board, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = base + drift }):Play()
+	TweenService:Create(label, TweenInfo.new(life, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { Rotation = -tilt * 0.4 }):Play()
+	local fade = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, life - 0.22)
+	TweenService:Create(label, fade, { TextTransparency = 1 }):Play()
+	TweenService:Create(outline, fade, { Transparency = 1 }):Play()
+	task.delay(life + 0.02, function()
+		liveNumbers -= 1
+		board:Destroy()
 	end)
 end
 
@@ -231,7 +336,31 @@ workspace.ChildAdded:Connect(function(c)
 	end
 end)
 
+-- Claude fix: a brainrot that appears at an awkward moment (wave skips, test spawns, a folder swapped
+-- mid-wave) could miss the events above and keep the old dark bar. A quick sweep a few times a second
+-- gives every brainrot in a wave the new bar and switches the old one off, whatever happened.
+local sweepClock = 0
+local function sweep()
+	for _, folder in workspace:GetChildren() do
+		if folder.Name == "ActiveEnemies" and folder:IsA("Folder") then
+			for _, e in folder:GetChildren() do
+				if e:IsA("Model") then
+					hideServerBar(e)
+					if not bars[e] and e:FindFirstChild("HumanoidRootPart") and e:FindFirstChildOfClass("Humanoid") then
+						build(e)
+					end
+				end
+			end
+		end
+	end
+end
+
 RunService.RenderStepped:Connect(function(dt)
+	sweepClock += dt
+	if sweepClock >= 0.25 then
+		sweepClock = 0
+		sweep()
+	end
 	for enemy, s in bars do
 		if not enemy.Parent then
 			remove(enemy)
@@ -240,6 +369,13 @@ RunService.RenderStepped:Connect(function(dt)
 		local h = s.humanoid
 		local f = if h.MaxHealth > 0 then math.clamp(h.Health / h.MaxHealth, 0, 1) else 0
 		-- hidden while the spawn entrance plays and the moment it dies
+		-- Claude: damage number + white flash on every drop in health (also the killing hit)
+		local hpNow = h.Health
+		if hpNow < s.lastHealth and enemy:GetAttribute("Spawning") ~= true then
+			damageNumber(enemy, s, s.lastHealth - hpNow, hpNow <= 0)
+			s.flash = 1
+		end
+		s.lastHealth = hpNow
 		local alive = h.Health > 0 and enemy:GetAttribute("Ragdolled") ~= true and enemy:GetAttribute("LiriliState") ~= "Dead"
 		if not s.hit and h.Health < h.MaxHealth then
 			s.hit = true
@@ -268,5 +404,15 @@ RunService.RenderStepped:Connect(function(dt)
 		s.trail.Size = UDim2.new(s.trailShown, -6 * s.trailShown, 1, -6)
 		s.trail.Visible = s.trailShown > s.shown + 0.003
 		s.fill.BackgroundColor3 = fillColor(f)
+		if s.flash > 0 then
+			s.flash = math.max(0, s.flash - dt * 6)
+			s.trackStroke.Color = INK:Lerp(WHITE, s.flash)
+			s.hitScale.Scale = 1 + 0.14 * s.flash
+		end
+		local whole = math.ceil(hpNow)
+		if whole ~= s.hpShownText then
+			s.hpShownText = whole
+			s.hpText.Text = string.format("%d / %d", whole, h.MaxHealth)
+		end
 	end
 end)
