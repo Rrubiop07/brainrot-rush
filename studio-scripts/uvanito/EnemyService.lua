@@ -20,6 +20,31 @@ task.defer(function()
 		BossSpawnPoint.Warm(arena)
 	end
 end)
+-- Claude: copies of each brainrot for the HUD's "brainrots left" pictures (clients can't see ServerStorage).
+task.defer(function()
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local CollectionService = game:GetService("CollectionService")
+	if ReplicatedStorage:FindFirstChild("EnemyIcons") then
+		return
+	end
+	local icons = Instance.new("Folder")
+	icons.Name = "EnemyIcons"
+	for _, template in ServerStorage:WaitForChild("EnemyTemplates"):GetChildren() do
+		if template:IsA("Model") then
+			local copy = template:Clone()
+			for _, d in copy:GetDescendants() do
+				if d:IsA("LuaSourceContainer") or d:IsA("Humanoid") or d:IsA("Sound") or d:IsA("BillboardGui") then
+					d:Destroy()
+				end
+			end
+			for _, tag in CollectionService:GetTags(copy) do
+				CollectionService:RemoveTag(copy, tag)
+			end
+			copy.Parent = icons
+		end
+	end
+	icons.Parent = ReplicatedStorage
+end)
 
 local function flatDistance(a, b)
 	local delta = a - b
@@ -76,6 +101,17 @@ function EnemyService.SpawnWave(arena, participants, count, roundId, waveNumber,
 		self.Folder:Destroy()
 	end
 	local spawns = getSpawns(arena)
+	-- Claude: brainrots left per kind for the HUD counter (Left_<Kind> attributes on the wave folder).
+	local function bumpLeft(kind, delta)
+		local key = "Left_" .. kind
+		folder:SetAttribute(key, math.max(0, (folder:GetAttribute(key) or 0) + delta))
+	end
+	for index = 1, regularCount do
+		bumpLeft(forcedKind or WaveConfig.EnemyAt(waveNumber, index), 1)
+	end
+	if boss then
+		bumpLeft(boss.Kind, 1)
+	end
 	local function spawnEnemy(index, bossStats)
 		if not wave.Active or not folder.Parent then
 			return
@@ -147,6 +183,7 @@ function EnemyService.SpawnWave(arena, participants, count, roundId, waveNumber,
 			end
 			counted = true
 			wave.Remaining -= 1
+			bumpLeft(kind, -1)
 			folder:SetAttribute("RemainingEnemies", wave.Remaining)
 			print("[Brainrot Rush] Enemies remaining:", wave.Remaining)
 		end
