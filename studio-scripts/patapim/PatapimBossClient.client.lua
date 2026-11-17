@@ -287,7 +287,7 @@ local TREE_BACK = 11.5 -- studs between the tree's middle and where he ends up s
 -- bark. At 0 he rips himself free and steps forward this far.
 local MERGE_BACK = 7.3
 local STRAND_SEGS = 9
-local LEAVES = 26
+local LEAVES = 60 -- (user: "it looks like a big trunk with a little bit of hair"): a full, round crown
 
 local function makeTree(center, height, facing)
 	local m = Instance.new("Model")
@@ -336,10 +336,12 @@ local function makeTree(center, height, facing)
 	local rng = Random.new(11)
 	for l = 1, LEAVES do
 		local a = rng:NextNumber(0, math.pi * 2)
-		local up = rng:NextNumber(-0.25, 1)
+		local up = rng:NextNumber(-0.55, 1)
 		local p = newPart("Leaf", Enum.PartType.Ball, Vector3.new(1, 1, 1), if l % 3 == 0 then LEAF_D else LEAF_L, Enum.Material.Grass, 1)
 		p.Parent = m
-		t.leaves[l] = { part = p, a = a, up = up, out = rng:NextNumber(0.55, 1.05), size = rng:NextNumber(4.4, 7), popAt = rng:NextNumber(3.0, 4.3) }
+		-- a dome: clumps further out round the middle of the crown, closer in at the top and bottom
+		local out = rng:NextNumber(0.35, 1.05) * (1 - 0.45 * math.abs(up - 0.2))
+		t.leaves[l] = { part = p, a = a, up = up, out = out, size = rng:NextNumber(5.5, 8.5), popAt = rng:NextNumber(2.8, 4.4) }
 	end
 	t.dust = Instance.new("Attachment")
 	t.dust.WorldPosition = center + Vector3.new(0, 0.5, 0)
@@ -469,7 +471,7 @@ local function updateTree(t, T, reveal, total)
 	for _, l in t.leaves do
 		local k = math.clamp((T - l.popAt) / 0.35, 0, 1)
 		local pop = if k < 1 then math.sin(k * math.pi * 0.5) * (1 + 0.25 * math.sin(k * math.pi)) else 1
-		local pos = crown + Vector3.new(math.cos(l.a) * 9.5 * l.out, 2.5 + l.up * 6.5, math.sin(l.a) * 9.5 * l.out)
+		local pos = crown + Vector3.new(math.cos(l.a) * 13 * l.out, 3 + l.up * 9, math.sin(l.a) * 13 * l.out)
 		if split > 0 and l.out > 0.95 then
 			-- a few leaves are shaken loose and fall (the rest stay on: the tree isn't shredded)
 			local fall = math.clamp(T - reveal - l.out * 0.4, 0, 3)
