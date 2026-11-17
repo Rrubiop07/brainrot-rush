@@ -1,18 +1,20 @@
 -- Claude (Nov 17, user: "make it look like the player is actually holding the minigun, 2 hands on it").
 -- ServerScriptService.MinigunTwoHandHold. While the Minigun is equipped the gun is welded level at the right
 -- hip (the normal hand grip is switched off, since an arm can't twist the hand far enough to keep it level),
--- and two IKControls reach the right hand onto the rear grip and the left hand onto the top. Made on the server
+-- and two IKControls reach the right hand onto the rear grip and the left hand onto its left side. Made on the server
 -- so everyone sees it. Doesn't touch the gun's own scripts (SMGService); everything is removed on unequip, death or respawn.
 local Players = game:GetService("Players")
 
 -- Heavy-gun hold (user's reference picture): arms down, gun at the right hip pointing forward, right hand on
--- the rear grip, left hand on top of the gun. GUN_AT is where the gun's Handle (rear grip) is welded, in
+-- the rear grip, left hand on the side of the gun. GUN_AT is where the gun's Handle (rear grip) is welded, in
 -- UpperTorso space (+X right, +Y up, -Z forward).
 local GUN_AT = CFrame.new(0.75, -1.05, -0.75)
 -- Where the left hand holds the gun, in Handle space (barrels run along -Z, the top of the gun is +Y).
-local LEFT_ON_GUN = Vector3.new(-0.34, 1.8, -0.6)
--- Left hand: palm down on top of the gun, fingers pointing forward along the barrels.
-local LEFT_TURN = CFrame.fromMatrix(Vector3.zero, Vector3.new(0, -1, 0), Vector3.new(0, 0, 1), Vector3.new(-1, 0, 0))
+-- Claude fix (user: "the left arm is glitching"): the hand used to go on top of the gun, which on the bigger gun
+-- is up at shoulder height and needed a wrist twist the arm can't make, so the IK kept fighting itself. It now
+-- holds the left side of the gun, within easy reach, and only its position is steered (the hand keeps its
+-- natural angle).
+local LEFT_ON_GUN = Vector3.new(-1.55, 0.6, -1.0)
 
 local NAMES = {
 	MinigunRightHandIK = true,
@@ -34,10 +36,10 @@ local function clear(character)
 	end
 end
 
-local function addIK(humanoid, name, root, effector, target)
+local function addIK(humanoid, name, root, effector, target, kind)
 	local ik = Instance.new("IKControl")
 	ik.Name = name
-	ik.Type = Enum.IKControlType.Transform
+	ik.Type = kind
 	ik.ChainRoot = root
 	ik.EndEffector = effector
 	ik.Target = target
@@ -83,10 +85,10 @@ local function hold(character, tool)
 	rightTarget.Parent = handle
 	local leftTarget = Instance.new("Attachment")
 	leftTarget.Name = "MinigunLeftHandTarget"
-	leftTarget.CFrame = CFrame.new(LEFT_ON_GUN) * LEFT_TURN
+	leftTarget.CFrame = CFrame.new(LEFT_ON_GUN)
 	leftTarget.Parent = handle
-	addIK(humanoid, "MinigunRightHandIK", character.RightUpperArm, rightHand, rightTarget)
-	addIK(humanoid, "MinigunLeftHandIK", character.LeftUpperArm, leftHand, leftTarget)
+	addIK(humanoid, "MinigunRightHandIK", character.RightUpperArm, rightHand, rightTarget, Enum.IKControlType.Transform)
+	addIK(humanoid, "MinigunLeftHandIK", character.LeftUpperArm, leftHand, leftTarget, Enum.IKControlType.Position)
 end
 
 local function watch(character)
