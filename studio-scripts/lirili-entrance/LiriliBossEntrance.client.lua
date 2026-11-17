@@ -88,6 +88,43 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Countdown banner
 
+-- Claude: arcade restyle (UI redesign): a chunky ribbon with a gold BOSS tag and the name in cartoon
+-- lettering, and the countdown in a big round badge that pops each second and turns orange, then red.
+local BANNER_INK = Color3.fromRGB(34, 24, 44)
+local BANNER_CREAM = Color3.fromRGB(255, 248, 228)
+local BANNER_ORANGE = Color3.fromRGB(255, 150, 40)
+local BANNER_RED = Color3.fromRGB(240, 70, 60)
+local BANNER_ACCENT = Color3.fromRGB(242, 108, 72) -- coral, sandy-storm warm
+
+local function bannerStroke(obj, thickness, color)
+	local s = Instance.new("UIStroke")
+	s.Thickness = thickness
+	s.Color = color or BANNER_INK
+	s.LineJoinMode = Enum.LineJoinMode.Round
+	if obj:IsA("GuiButton") or obj:IsA("Frame") or obj:IsA("CanvasGroup") then
+		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	end
+	s.Parent = obj
+	return s
+end
+
+local function bannerText(parent, text, color, strokeSize, maxSize)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Font = Enum.Font.FredokaOne
+	l.Text = text
+	l.TextScaled = true
+	l.TextColor3 = color
+	l.Parent = parent
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = maxSize
+	limit.Parent = l
+	if strokeSize > 0 then
+		bannerStroke(l, strokeSize)
+	end
+	return l
+end
+
 local function buildGui()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "LiriliBossIntro"
@@ -102,64 +139,101 @@ local function buildGui()
 	haze.BackgroundTransparency = 1
 	haze.ZIndex = 0
 	haze.Parent = gui
-	local holder = Instance.new("Frame")
+	-- the whole banner fades as one piece
+	local holder = Instance.new("CanvasGroup")
+	holder.Name = "Banner"
 	holder.BackgroundTransparency = 1
 	holder.AnchorPoint = Vector2.new(0.5, 0)
-	holder.Position = UDim2.fromScale(0.5, 0.15)
-	holder.Size = UDim2.fromScale(0.9, 0.42)
+	holder.Position = UDim2.new(0.5, 0, 0.12, 0)
+	holder.Size = UDim2.fromOffset(600, 330) -- room for the badge pop
+	holder.ZIndex = 2
 	holder.Parent = gui
 	local scale = Instance.new("UIScale")
 	scale.Parent = holder
-	local title = Instance.new("TextLabel")
+	-- ribbon with the name
+	local ribbon = Instance.new("Frame")
+	ribbon.Name = "Ribbon"
+	ribbon.AnchorPoint = Vector2.new(0.5, 0)
+	ribbon.Position = UDim2.fromOffset(300, 34)
+	ribbon.Size = UDim2.fromOffset(500, 100)
+	ribbon.Rotation = -2
+	ribbon.BackgroundColor3 = BANNER_ACCENT
+	ribbon.Parent = holder
+	local rc = Instance.new("UICorner")
+	rc.CornerRadius = UDim.new(0, 24)
+	rc.Parent = ribbon
+	bannerStroke(ribbon, 6)
+	local shine = Instance.new("Frame")
+	shine.Name = "Shine"
+	shine.BorderSizePixel = 0
+	shine.BackgroundColor3 = Color3.new(1, 1, 1)
+	shine.BackgroundTransparency = 0.8
+	shine.Position = UDim2.new(0, 14, 0, 8)
+	shine.Size = UDim2.new(1, -28, 0, 14)
+	shine.Parent = ribbon
+	local sc = Instance.new("UICorner")
+	sc.CornerRadius = UDim.new(1, 0)
+	sc.Parent = shine
+	local title = bannerText(ribbon, "LIRILI LARILA", Color3.new(1, 1, 1), 4, 62)
 	title.Name = "Title"
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.fromScale(1, 0.3)
-	title.Font = Enum.Font.GothamBlack
-	title.Text = "BOSS — LIRILI LARILA"
-	title.TextScaled = true
-	title.TextColor3 = Color3.fromRGB(255, 212, 86)
-	title.Parent = holder
-	local titleStroke = Instance.new("UIStroke")
-	titleStroke.Thickness = 3
-	titleStroke.Color = Color3.fromRGB(40, 22, 8)
-	titleStroke.Parent = title
-	local count = Instance.new("TextLabel")
-	count.Name = "Countdown"
-	count.BackgroundTransparency = 1
-	count.AnchorPoint = Vector2.new(0.5, 0)
-	count.Position = UDim2.fromScale(0.5, 0.32)
-	count.Size = UDim2.fromScale(0.5, 0.68)
-	count.Font = Enum.Font.GothamBlack
-	count.Text = "5"
-	count.TextScaled = true
-	count.TextColor3 = Color3.new(1, 1, 1)
-	count.Parent = holder
-	local countStroke = Instance.new("UIStroke")
-	countStroke.Thickness = 4
-	countStroke.Color = Color3.fromRGB(40, 22, 8)
-	countStroke.Parent = count
+	title.AnchorPoint = Vector2.new(0.5, 0.5)
+	title.Position = UDim2.new(0.5, 0, 0.5, 6)
+	title.Size = UDim2.new(1, -44, 1, -30)
+	-- gold BOSS tag sitting on the ribbon's top edge
+	local tag = Instance.new("Frame")
+	tag.Name = "BossTag"
+	tag.AnchorPoint = Vector2.new(0.5, 0.5)
+	tag.Position = UDim2.fromOffset(300, 34)
+	tag.Size = UDim2.fromOffset(178, 52)
+	tag.Rotation = -4
+	tag.BackgroundColor3 = Color3.fromRGB(255, 206, 50)
+	tag.Parent = holder
+	local tc = Instance.new("UICorner")
+	tc.CornerRadius = UDim.new(1, 0)
+	tc.Parent = tag
+	bannerStroke(tag, 5)
+	local tagText = bannerText(tag, "! BOSS !", BANNER_INK, 0, 40)
+	tagText.Size = UDim2.new(1, -20, 1, -10)
+	tagText.Position = UDim2.fromOffset(10, 4)
+	-- countdown badge
+	local badge = Instance.new("Frame")
+	badge.Name = "CountBadge"
+	badge.AnchorPoint = Vector2.new(0.5, 0.5)
+	badge.Position = UDim2.fromOffset(300, 216)
+	badge.Size = UDim2.fromOffset(128, 128)
+	badge.BackgroundColor3 = BANNER_CREAM
+	badge.Parent = holder
+	local bc = Instance.new("UICorner")
+	bc.CornerRadius = UDim.new(1, 0)
+	bc.Parent = badge
+	bannerStroke(badge, 7)
 	local countScale = Instance.new("UIScale")
-	countScale.Parent = count
+	countScale.Parent = badge
+	local count = bannerText(badge, "10", BANNER_INK, 0, 92)
+	count.Name = "Countdown"
+	count.AnchorPoint = Vector2.new(0.5, 0.5)
+	count.Position = UDim2.new(0.5, 0, 0.5, 4)
+	count.Size = UDim2.fromScale(0.78, 0.7)
 	gui.Parent = player:WaitForChild("PlayerGui")
-	return { gui = gui, haze = haze, scale = scale, title = title, titleStroke = titleStroke, count = count, countStroke = countStroke, countScale = countScale }
+	return { gui = gui, haze = haze, holder = holder, scale = scale, badge = badge, count = count, countScale = countScale }
 end
 
 local function updateGui(ui, t)
-	-- pops in big, then settles
-	ui.scale.Scale = 1 + 0.5 * (1 - ramp(t, 0, 0.25))
+	-- fit small screens, slam in big and settle
+	local vp = workspace.CurrentCamera.ViewportSize
+	local fit = math.clamp(math.min(vp.X / 660, vp.Y / 600), 0.5, 1.15)
+	ui.scale.Scale = fit * (1 + 0.6 * (1 - ramp(t, 0, 0.22)))
 	local left = math.max(0, math.ceil(COUNTDOWN - t - 1e-6))
 	ui.count.Text = tostring(left)
 	local intoSecond = if left > 0 then (t % 1) else t - COUNTDOWN
-	ui.countScale.Scale = 1 + 0.35 * (1 - ease(intoSecond / 0.25))
-	ui.count.TextColor3 = if left <= 1 then Color3.fromRGB(255, 110, 70) else Color3.new(1, 1, 1)
+	ui.countScale.Scale = 1 + 0.3 * (1 - ease(intoSecond / 0.25))
+	-- danger colors, always with the number on them
+	ui.badge.BackgroundColor3 = if left <= 1 then BANNER_RED elseif left <= 3 then BANNER_ORANGE else BANNER_CREAM
+	ui.count.TextColor3 = if left <= 3 then Color3.new(1, 1, 1) else BANNER_INK
 	-- sandy haze: creeps in, nearly fills the view at 0, clears as the tornado breaks
 	local hazeAmount = 0.62 * ramp(t, STAGE_HAZE, STAGE_RUSH - STAGE_HAZE + 1.2) * (1 - ramp(t, REVEAL, 0.8))
 	ui.haze.BackgroundTransparency = 1 - hazeAmount
-	local fade = ramp(t, REVEAL + 0.2, 0.6)
-	ui.title.TextTransparency = fade
-	ui.titleStroke.Transparency = fade
-	ui.count.TextTransparency = fade
-	ui.countStroke.Transparency = fade
+	ui.holder.GroupTransparency = ramp(t, REVEAL + 0.2, 0.6)
 end
 
 ---------------------------------------------------------------------------------------------------
