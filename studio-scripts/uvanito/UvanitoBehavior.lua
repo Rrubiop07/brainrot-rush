@@ -4,7 +4,10 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local PathfindingService = game:GetService("PathfindingService")
 local Behavior = {}
-local WALK_BOX = Vector3.new(3.45, 4.3, 4.8)
+-- Claude (Nov 17, user: "Uvanito got stuck, couldn't get on the wooden walking way"): the body check used to
+-- start 0.7 studs off the ground, so the 0.73-stud Moonlit Town boardwalks and 0.8 kerbs counted as walls
+-- (too low to vault, too high to walk). It now starts 1.2 studs up, so she steps onto them; the top is unchanged.
+local WALK_BOX = Vector3.new(3.45, 3.8, 4.8)
 local VAULT_BOX = Vector3.new(3.7, 6.7, 5.2)
 local MAX_FENCE_HEIGHT = 6.5
 local VAULT_SECONDS = 1
@@ -138,7 +141,7 @@ function Behavior.Bind(enemy, participants, wave)
 		-- Swept body catches walls/props between updates; the bottom clears studs and gravel.
 		local position = root.Position
 		local frame = heading and CFrame.lookAt(position, position + heading) or root.CFrame
-		return workspace:Blockcast(frame * CFrame.new(0, -0.35, -0.25), WALK_BOX, delta, params or environmentParams())
+		return workspace:Blockcast(frame * CFrame.new(0, -0.1, -0.25), WALK_BOX, delta, params or environmentParams())
 	end
 	local function move(delta, heading)
 		local hit = obstruction(delta, heading)
