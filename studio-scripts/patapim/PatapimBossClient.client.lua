@@ -4,7 +4,8 @@
 --   "hum at players before he jumps", "shake the ground slightly, you feel it more when you're closer",
 --   "charges up a jump and there's dust/rock particles shaking around his feet", "the red circle indicator
 --   when he lands", and the spawn: "a tree grows and shows all its phases, the trunk twists on itself like
---   multiple roots, leaves sprout, then he detaches himself, forcing himself out of the tree".
+--   multiple roots, leaves sprout, then he detaches himself, forcing himself out of the tree", "tear it apart
+--   for him to fit", and a boss countdown the tree's growth matches.
 -- Reads the boss's attributes (BossAction, ActionAt, ActionDur, ActionFrom/To/Apex, StrikeUser, StrikeAt,
 -- StrikeRadius, Spawning, SpawnAt, SpawnDuration, SpawnGround, SpawnHeight) and the PatapimBossEffects
 -- remote ("Land", "Enrage"), so every player sees the same thing at the same time.
@@ -21,6 +22,7 @@ local SOUND_RUMBLE = "rbxassetid://9125874392" -- large stone rattling in place
 local SOUND_LAND = "rbxassetid://9125877018" -- deep rumbling rock clunk
 local SOUND_GROW = "rbxassetid://9120251698" -- low rumble (the train rumble, already in the game)
 local SOUND_ROAR = "rbxassetid://9113971531" -- deep creature growl
+local SOUND_TEAR = "rbxassetid://9118577341" -- rock burst: sharp cracking, ripping through
 
 local RED = Color3.fromRGB(255, 52, 40)
 local DUST = Color3.fromRGB(150, 122, 92)
@@ -128,10 +130,15 @@ local function shakeFrom(at, strength, range)
 	shakeNow = math.max(shakeNow, strength * k * k)
 end
 
--- pebbles hopping out of the ground
-local function spawnRock(at, power)
+-- pebbles hopping out of the ground (or, with `wood`, splinters of bark flying off the torn tree)
+local function spawnRock(at, power, wood)
 	local size = math.random() * 0.35 + 0.25
 	local p = newPart("Pebble", Enum.PartType.Block, Vector3.new(size, size * 0.8, size), Color3.fromRGB(110 + math.random(-15, 15), 96, 82), Enum.Material.Slate)
+	if wood then
+		p.Size = Vector3.new(0.5 + math.random() * 0.6, 0.5 + math.random() * 0.6, 1.4 + math.random() * 2.2)
+		p.Color = Color3.fromRGB(150, 100, 62):Lerp(Color3.fromRGB(101, 67, 43), math.random())
+		p.Material = Enum.Material.Wood
+	end
 	p.CFrame = CFrame.new(at) * CFrame.Angles(math.random() * 6, math.random() * 6, 0)
 	p.Parent = fx
 	local a = math.random() * math.pi * 2
@@ -156,6 +163,80 @@ local function dustEmitter(parent, rate)
 	e.EmissionDirection = Enum.NormalId.Top
 	e.Parent = parent
 	return e
+end
+
+
+------------------------------------------------------------------------------------------------------------
+-- Ground cracks where he lands (user: "make them pretty big, bigger than Lirili's"): a dark crater, ten
+-- jagged cracks running out ~15 studs with side branches, and broken slabs of floor tipped up round the
+-- middle. They fade after a few seconds.
+------------------------------------------------------------------------------------------------------------
+local CRACK = Color3.fromRGB(36, 30, 24)
+local function crackOnGround(p)
+	local hit = groundAt(p)
+	return Vector3.new(p.X, hit.Y + 0.04, p.Z), hit
+end
+local function makeCracks(at)
+	local m = Instance.new("Model")
+	m.Name = "PatapimCracks"
+	local parts = {}
+	local function seg(a, b, w)
+		local pa, pb = crackOnGround(a), crackOnGround(b)
+		if math.abs(pa.Y - pb.Y) > 1.2 then
+			return
+		end
+		local len = (pb - pa).Magnitude
+		if len < 0.05 then
+			return
+		end
+		local c = newPart("Crack", Enum.PartType.Block, Vector3.new(w, 0.06, len + 0.15), CRACK, Enum.Material.Slate)
+		c.CFrame = CFrame.lookAt((pa + pb) / 2, pb)
+		c.Parent = m
+		table.insert(parts, c)
+	end
+	local rng = Random.new()
+	local crater = newPart("Crater", Enum.PartType.Cylinder, Vector3.new(0.08, 7.5, 7.5), CRACK:Lerp(Color3.fromRGB(70, 55, 40), 0.3), Enum.Material.Slate)
+	crater.CFrame = CFrame.new(crackOnGround(at) + Vector3.new(0, 0.01, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	crater.Parent = m
+	table.insert(parts, crater)
+	local spin = rng:NextNumber(0, math.pi * 2)
+	for ray = 1, 10 do
+		local angle = spin + ray * math.pi * 2 / 10 + rng:NextNumber(-0.12, 0.12)
+		local prev = at
+		local steps = rng:NextInteger(5, 7)
+		for step = 1, steps do
+			local heading = angle + rng:NextNumber(-0.3, 0.3)
+			local point = prev + Vector3.new(math.cos(heading), 0, math.sin(heading)) * rng:NextNumber(1.9, 2.6)
+			seg(prev, point, math.max(0.12, 0.75 - 0.1 * step))
+			if step >= 2 and step <= 4 and rng:NextNumber() < 0.75 then
+				local branch = heading + (if rng:NextNumber() < 0.5 then 0.9 else -0.9)
+				seg(point, point + Vector3.new(math.cos(branch), 0, math.sin(branch)) * rng:NextNumber(1.6, 3), 0.22)
+			end
+			prev = point
+		end
+	end
+	-- broken slabs tipped up round the crater
+	for i = 1, 9 do
+		local a = spin + i * math.pi * 2 / 9 + rng:NextNumber(-0.2, 0.2)
+		local pos = crackOnGround(at + Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(3.6, 5.2))
+		local slab = newPart("Slab", Enum.PartType.Block, Vector3.new(rng:NextNumber(1.6, 2.6), 0.5, rng:NextNumber(1.2, 2)), Color3.fromRGB(120, 112, 100), Enum.Material.Slate)
+		slab.CFrame = CFrame.lookAt(pos, pos + Vector3.new(math.cos(a), 0, math.sin(a))) * CFrame.new(0, 0.15, 0) * CFrame.Angles(math.rad(rng:NextNumber(18, 34)), math.rad(rng:NextNumber(-15, 15)), 0)
+		slab.Parent = m
+		table.insert(parts, slab)
+	end
+	m.Parent = fx
+	-- fade out after a while
+	task.delay(6, function()
+		local t0 = os.clock()
+		while m.Parent and os.clock() - t0 < 1.5 do
+			local k = (os.clock() - t0) / 1.5
+			for _, p in parts do
+				p.Transparency = k
+			end
+			task.wait()
+		end
+		m:Destroy()
+	end)
 end
 
 ------------------------------------------------------------------------------------------------------------
@@ -220,6 +301,13 @@ local function makeTree(center, height, facing)
 	t.core.Parent = m
 	t.coreTop = newPart("Core", Enum.PartType.Cylinder, Vector3.new(1, 1, 1), ROOT:Lerp(BARK, 0.3), Enum.Material.Wood)
 	t.coreTop.Parent = m
+	-- when he tears out, the core is replaced by two halves that are shoved apart and topple outwards
+	t.halves = {}
+	for i = 1, 2 do
+		local h = newPart("CoreHalf", Enum.PartType.Block, Vector3.new(1, 1, 1), ROOT, Enum.Material.Wood, 1)
+		h.Parent = m
+		t.halves[i] = h
+	end
 	for s = 1, STRANDS do
 		local segs = {}
 		for j = 1, STRAND_SEGS do
@@ -261,7 +349,7 @@ local function updateTree(t, T, reveal, total)
 	local grow = smooth((T - 0.7) / 2.5) -- the trunk
 	local sink = smooth((T - (reveal + 1.0)) / (total - reveal - 1.0)) -- the tree sinking away at the end
 	local split = smooth((T - reveal) / 0.9) -- the front of the trunk tearing open
-	local shiver = if T > 4.3 and T < reveal + 0.8 then (math.noise(T * 9, 1) * 0.5) else 0
+	local shiver = if T > 4.3 and T < reveal + 0.8 then (math.noise(T * 9, 1) * (if T > reveal - 0.5 then 1.4 else 0.5)) else 0
 	local down = Vector3.new(0, -H * 0.9 * sink, 0)
 	local front = Vector3.new(t.facing.X, 0, t.facing.Z)
 	-- 1) the ground cracks and a mound of dirt pushes up, a sapling pokes out
@@ -285,11 +373,24 @@ local function updateTree(t, T, reveal, total)
 	local coreD = 5.4 * (0.4 + 0.6 * grow) * (1 - split * 0.6)
 	t.core.Size = Vector3.new(coreH, coreD, coreD)
 	t.core.CFrame = CFrame.new(c + Vector3.new(0, coreH / 2, 0) + down) * CFrame.Angles(0, 0, math.rad(90))
-	t.core.Transparency = if grow < 0.02 then 1 else 0
+	t.core.Transparency = if grow < 0.02 or split > 0 then 1 else 0
 	local topH = math.max(0.1, top * 0.5)
 	t.coreTop.Size = Vector3.new(topH, coreD * 0.72, coreD * 0.72)
 	t.coreTop.CFrame = CFrame.new(c + Vector3.new(0, coreH + topH / 2 - 0.5, 0) + down) * CFrame.Angles(0, 0, math.rad(90))
-	t.coreTop.Transparency = if grow < 0.02 then 1 else 0
+	t.coreTop.Transparency = if grow < 0.02 or split > 0 then 1 else 0
+	-- torn in two: each half of the trunk is pushed out to its side and leans over, falling away
+	local right = Vector3.new(-front.Z, 0, front.X)
+	local fullH = top * 0.98
+	for i, h in t.halves do
+		local side = if i == 1 then -1 else 1
+		local push = 5.4 * split
+		local lean = math.rad(38) * split
+		h.Size = Vector3.new(2.6, math.max(0.1, fullH), 5.0)
+		local base = CFrame.lookAt(c + down, c + down + front)
+		local pivot = base * CFrame.new(side * 1.3, 0, 0)
+		h.CFrame = pivot * CFrame.new(side * push, 0, 0) * CFrame.Angles(0, 0, -side * lean) * CFrame.new(0, fullH / 2, 0)
+		h.Transparency = if split > 0 and sink < 1 then 0 else 1
+	end
 	for s, strand in t.strands do
 		local a0 = strand.a0
 		-- strands at the front are pushed apart when he breaks out
@@ -302,10 +403,12 @@ local function updateTree(t, T, reveal, total)
 			local r = (4.3 - 1.7 * u) * (1 + 0.12 * math.sin(u * 7 + s))
 			local a = a0 + twist * u + shiver * 0.06
 			local p = c + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
-			-- tearing open: the front strands bend outwards and to the sides
-			if split > 0 and frontness > 0.2 then
-				local side = Vector3.new(-front.Z, 0, front.X) * (if math.sin(a0 - math.atan2(front.Z, front.X)) > 0 then 1 else -1)
-				p += (side * 4 + front * 1.5) * split * frontness * math.sin(u * math.pi)
+			-- torn apart: every root is ripped outwards to its own side, the ones in front the most, with the
+			-- tops flung wide (he shoves the trunk open to fit through)
+			if split > 0 then
+				local right = Vector3.new(-front.Z, 0, front.X)
+				local side = right * (if dir0:Dot(right) >= 0 then 1 else -1)
+				p += (side * (5 + 6 * frontness) + front * 2.5 * frontness + dir0 * 2) * split * (0.25 + 0.75 * u)
 			end
 			p += down
 			if prev then
@@ -350,6 +453,15 @@ local function updateTree(t, T, reveal, total)
 		l.part.CFrame = CFrame.new(pos + Vector3.new(shiver * 0.3, 0, 0))
 		l.part.Transparency = if pop < 0.02 then 1 else sink
 	end
+	-- the rip: a loud crack, a burst of dust and splinters flying off
+	if T >= reveal and not t.tore then
+		t.tore = true
+		oneShot(SOUND_TEAR, c + Vector3.new(0, 6, 0), 3, 1.1)
+		t.emitter:Emit(50)
+		for _ = 1, 22 do
+			spawnRock(c + front * 2 + Vector3.new(math.random(-25, 25) / 10, math.random(20, 140) / 10, math.random(-25, 25) / 10), 1.7, true)
+		end
+	end
 	-- dust while it grows and while he tears free
 	t.emitter.Rate = if T < 3.2 then 25 * grow + 10 elseif T > reveal - 0.3 and T < reveal + 1.2 then 60 else 4
 	t.rumble.Volume = 1.2 * (1 - sink)
@@ -363,6 +475,145 @@ local function removeTree(t)
 		t.dust:Destroy()
 	end
 	t.model = nil
+end
+
+
+------------------------------------------------------------------------------------------------------------
+-- Boss countdown banner (user: "add the boss countdown, the growth of the tree has to match the countdown"):
+-- the same arcade banner as Lirili and Saturnita, in leaf green. 10 -> 0 while the tree grows; at 0 he
+-- tears out of it.
+------------------------------------------------------------------------------------------------------------
+local COUNTDOWN = 10
+local TREE_SCRIPT = 5 -- the tree's own timeline is drawn over 5 "tree seconds", stretched to fit the countdown
+local BANNER_INK = Color3.fromRGB(34, 24, 44)
+local BANNER_CREAM = Color3.fromRGB(255, 248, 228)
+local BANNER_ORANGE = Color3.fromRGB(255, 150, 40)
+local BANNER_RED = Color3.fromRGB(240, 70, 60)
+local BANNER_ACCENT = Color3.fromRGB(96, 160, 58) -- leaf green
+
+local function ramp(t, start, length)
+	return math.clamp((t - start) / length, 0, 1)
+end
+local function ease(u)
+	u = math.clamp(u, 0, 1)
+	return 1 - (1 - u) ^ 3
+end
+local function bannerStroke(obj, thickness)
+	local st = Instance.new("UIStroke")
+	st.Thickness = thickness
+	st.Color = BANNER_INK
+	st.LineJoinMode = Enum.LineJoinMode.Round
+	if obj:IsA("Frame") then
+		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	end
+	st.Parent = obj
+end
+local function bannerText(parent, text, color, strokeSize, maxSize)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Font = Enum.Font.FredokaOne
+	l.Text = text
+	l.TextScaled = true
+	l.TextColor3 = color
+	l.Parent = parent
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = maxSize
+	limit.Parent = l
+	if strokeSize > 0 then
+		bannerStroke(l, strokeSize)
+	end
+	return l
+end
+local function corner(obj, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = r
+	c.Parent = obj
+end
+
+local function buildBanner()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "PatapimBossIntro"
+	gui.IgnoreGuiInset = true
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 60
+	local holder = Instance.new("CanvasGroup")
+	holder.Name = "Banner"
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = Vector2.new(0.5, 0)
+	holder.Position = UDim2.new(0.5, 0, 0.12, 0)
+	holder.Size = UDim2.fromOffset(600, 330)
+	holder.Parent = gui
+	local scale = Instance.new("UIScale")
+	scale.Parent = holder
+	local ribbon = Instance.new("Frame")
+	ribbon.Name = "Ribbon"
+	ribbon.AnchorPoint = Vector2.new(0.5, 0)
+	ribbon.Position = UDim2.fromOffset(300, 34)
+	ribbon.Size = UDim2.fromOffset(520, 100)
+	ribbon.Rotation = -2
+	ribbon.BackgroundColor3 = BANNER_ACCENT
+	ribbon.Parent = holder
+	corner(ribbon, UDim.new(0, 24))
+	bannerStroke(ribbon, 6)
+	local shine = Instance.new("Frame")
+	shine.BorderSizePixel = 0
+	shine.BackgroundColor3 = Color3.new(1, 1, 1)
+	shine.BackgroundTransparency = 0.8
+	shine.Position = UDim2.new(0, 14, 0, 8)
+	shine.Size = UDim2.new(1, -28, 0, 14)
+	shine.Parent = ribbon
+	corner(shine, UDim.new(1, 0))
+	local title = bannerText(ribbon, "BRR BRR PATAPIM", Color3.new(1, 1, 1), 4, 62)
+	title.AnchorPoint = Vector2.new(0.5, 0.5)
+	title.Position = UDim2.new(0.5, 0, 0.5, 6)
+	title.Size = UDim2.new(1, -44, 1, -30)
+	local tag = Instance.new("Frame")
+	tag.Name = "BossTag"
+	tag.AnchorPoint = Vector2.new(0.5, 0.5)
+	tag.Position = UDim2.fromOffset(300, 34)
+	tag.Size = UDim2.fromOffset(178, 52)
+	tag.Rotation = -4
+	tag.BackgroundColor3 = Color3.fromRGB(255, 206, 50)
+	tag.Parent = holder
+	corner(tag, UDim.new(1, 0))
+	bannerStroke(tag, 5)
+	local tagText = bannerText(tag, "! BOSS !", BANNER_INK, 0, 40)
+	tagText.Size = UDim2.new(1, -20, 1, -10)
+	tagText.Position = UDim2.fromOffset(10, 4)
+	local badge = Instance.new("Frame")
+	badge.Name = "CountBadge"
+	badge.AnchorPoint = Vector2.new(0.5, 0.5)
+	badge.Position = UDim2.fromOffset(300, 216)
+	badge.Size = UDim2.fromOffset(128, 128)
+	badge.BackgroundColor3 = BANNER_CREAM
+	badge.Parent = holder
+	corner(badge, UDim.new(1, 0))
+	bannerStroke(badge, 7)
+	local countScale = Instance.new("UIScale")
+	countScale.Parent = badge
+	local count = bannerText(badge, tostring(COUNTDOWN), BANNER_INK, 0, 92)
+	count.AnchorPoint = Vector2.new(0.5, 0.5)
+	count.Position = UDim2.new(0.5, 0, 0.5, 4)
+	count.Size = UDim2.fromScale(0.78, 0.7)
+	gui.Parent = player:WaitForChild("PlayerGui")
+	return { gui = gui, holder = holder, scale = scale, badge = badge, count = count, countScale = countScale, shown = -1 }
+end
+
+-- returns true when a new second has just been shown (for the thump)
+local function updateBanner(ui, t, reveal)
+	local vp = workspace.CurrentCamera.ViewportSize
+	local fit = math.clamp(math.min(vp.X / 660, vp.Y / 600), 0.5, 1.15)
+	ui.scale.Scale = fit * (1 + 0.6 * (1 - ramp(t, 0, 0.22)))
+	local left = math.max(0, math.ceil(reveal - t - 1e-6))
+	ui.count.Text = tostring(left)
+	local intoSecond = if left > 0 then ((t - (reveal - COUNTDOWN)) % 1) else t - reveal
+	ui.countScale.Scale = 1 + 0.3 * (1 - ease(intoSecond / 0.25))
+	ui.badge.BackgroundColor3 = if left <= 1 then BANNER_RED elseif left <= 3 then BANNER_ORANGE else BANNER_CREAM
+	ui.count.TextColor3 = if left <= 3 then Color3.new(1, 1, 1) else BANNER_INK
+	ui.holder.GroupTransparency = ramp(t, reveal + 0.3, 0.6)
+	local changed = left ~= ui.shown
+	ui.shown = left
+	return changed, left
 end
 
 ------------------------------------------------------------------------------------------------------------
@@ -418,6 +669,15 @@ local function setup(model)
 			table.insert(s.feet, { part = foot, att = a, emitter = dustEmitter(a, 0) })
 		end
 	end
+	-- a wide ring of dust rolling out over the floor from under him while he charges
+	s.ringAtt = Instance.new("Attachment")
+	s.ringAtt.Parent = workspace.Terrain
+	s.ring = dustEmitter(s.ringAtt, 0)
+	s.ring.Speed = NumberRange.new(6, 12)
+	s.ring.SpreadAngle = Vector2.new(88, 88) -- out flat in every direction along the floor
+	s.ring.Acceleration = Vector3.new(0, 0.5, 0)
+	s.ring.Drag = 2.5
+	s.ring.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 4) })
 	s.hum = sound(SOUND_HUM, body, 2.2, 0.85, false)
 	s.rattle = sound(SOUND_RUMBLE, body, 1.4, 0.7, true)
 	s.irises = {}
@@ -438,6 +698,10 @@ end
 
 local function teardown(s)
 	clearCircle(s)
+	if s.ui then
+		s.ui.gui:Destroy()
+		s.ui = nil
+	end
 	if s.tree then
 		removeTree(s.tree)
 		s.tree = nil
@@ -449,6 +713,15 @@ local function teardown(s)
 	end
 	if s.hum then
 		s.hum:Destroy()
+	end
+	if s.stones then
+		for _, st in s.stones do
+			st.part:Destroy()
+		end
+		s.stones = nil
+	end
+	if s.ringAtt then
+		s.ringAtt:Destroy()
 	end
 	if s.rattle then
 		s.rattle:Destroy()
@@ -473,7 +746,7 @@ local function animate(s, dt)
 	local spawning = m:GetAttribute("Spawning") and m:GetAttribute("SpawnKind") == "Tree"
 	if spawning then
 		local at = m:GetAttribute("SpawnAt") or t
-		local total = m:GetAttribute("SpawnDuration") or 7
+		local total = m:GetAttribute("SpawnDuration") or 12
 		local reveal = total - 2.0
 		local T = t - at
 		local ground = m:GetAttribute("SpawnGround")
@@ -484,9 +757,21 @@ local function animate(s, dt)
 			s.tree = makeTree(ground - facing * TREE_BACK, h * 1.45, facing)
 		end
 		if s.tree then
-			updateTree(s.tree, T, reveal, total)
+			-- the tree's growth is stretched over the countdown: a sapling at 10, fully grown and shaking at 0
+			local G = if T < reveal then T * TREE_SCRIPT / reveal else TREE_SCRIPT + (T - reveal)
+			updateTree(s.tree, G, TREE_SCRIPT, TREE_SCRIPT + (total - reveal))
 			if T < reveal + 1.0 then
-				shakeFrom(ground, if T > 4.3 then 0.55 else 0.3, 110)
+				shakeFrom(ground, if G > 4.3 then 0.55 else 0.12 + 0.18 * G / 4.3, 110)
+			end
+			if not s.ui and T < reveal + 1 then
+				s.ui = buildBanner()
+			end
+			if s.ui then
+				local changed, left = updateBanner(s.ui, T, reveal)
+				-- each second the ground thumps (louder near the end)
+				if changed and T < reveal then
+					oneShot(SOUND_LAND, ground, 0.8 + 1.6 * (1 - left / COUNTDOWN), 0.55)
+				end
 			end
 			if T >= reveal then
 				-- forcing himself out: from inside the trunk to his spot in front, struggling as he goes
@@ -495,10 +780,13 @@ local function animate(s, dt)
 				local back = TREE_BACK * (1 - e)
 				local jerk = (1 - u) * 0.35
 				move = CFrame.new(math.noise(T * 11, 2) * jerk, 0, back) * CFrame.Angles(math.noise(T * 9, 3) * jerk * 0.3, 0, math.noise(T * 9, 4) * jerk * 0.25)
-				-- arms shove forward to pull free, then a roar with arms up and the head back
+				-- arms grab the trunk and shove the two halves apart (out to the sides, straining), then a roar
+				-- with arms up and the head back
 				local roar = smooth((T - (reveal + 1.1)) / 0.4) * (1 - smooth((T - (total - 0.2)) / 0.3))
-				shL = CFrame.Angles(-1.2 * (1 - e), 0, -1.3 * roar)
-				shR = CFrame.Angles(-1.2 * (1 - e), 0, 1.3 * roar)
+				local shove = math.sin(math.clamp((T - reveal + 0.25) / 1.0, 0, 1) * math.pi)
+				local strain = math.noise(T * 14, 5) * 0.12 * shove
+				shL = CFrame.Angles(-0.9 * shove, 0, -1.25 * shove - 1.3 * roar + strain)
+				shR = CFrame.Angles(-0.9 * shove, 0, 1.25 * shove + 1.3 * roar - strain)
 				waist = CFrame.Angles(0.25 * roar + -0.2 * (1 - e), 0, 0)
 				if roar > 0.05 and not s.roared then
 					s.roared = true
@@ -512,6 +800,10 @@ local function animate(s, dt)
 	elseif s.tree then
 		removeTree(s.tree)
 		s.tree = nil
+	end
+	if s.ui and not spawning then
+		s.ui.gui:Destroy()
+		s.ui = nil
 	end
 
 	local action = m:GetAttribute("BossAction")
@@ -534,6 +826,15 @@ local function animate(s, dt)
 		s.lastAction, s.lastActionAt = action, actionAt
 	end
 
+	if action ~= "Charge" or dead then
+		if s.stones then
+			for _, st in s.stones do
+				st.part:Destroy()
+			end
+			s.stones = nil
+		end
+		s.ring.Rate = 0
+	end
 	if dead then
 		clearCircle(s)
 		s.rattle:Stop()
@@ -542,20 +843,44 @@ local function animate(s, dt)
 	elseif action == "Charge" then
 		-- crouch, lean in, hum (the body buzzes), arms spread; dust and pebbles shake around the feet
 		local e = smooth(u * 1.4)
+		local oc = os.clock() -- small numbers for the wobble (the server clock is too big for math.noise)
 		local buzz = 0.05 + 0.12 * u
-		waist = CFrame.new(math.noise(t * 40, 5) * buzz, -1.1 * e + math.noise(t * 40, 6) * buzz, 0.4 * e) * CFrame.Angles(-0.16 * e, 0, 0)
+		waist = CFrame.new(math.noise(oc * 40, 5) * buzz, -1.1 * e + math.noise(oc * 40, 6) * buzz, 0.4 * e) * CFrame.Angles(-0.16 * e, 0, 0)
 		shL = CFrame.Angles(-0.25 * e, 0, -0.75 * e)
 		shR = CFrame.Angles(-0.25 * e, 0, 0.75 * e)
 		hipL = CFrame.Angles(0, 0, -0.05 * e)
 		hipR = CFrame.Angles(0, 0, 0.05 * e)
 		s.hum.PlaybackSpeed = 0.75 + 0.3 * u
-		dustRate = 18 + 40 * u
+		dustRate = 25 + 55 * u
 		shakeFrom(s.root.Position, 0.15 + 0.35 * u, 80)
+		-- stones lying on the floor round him rattle harder and harder, pebbles hop, dust rolls out from under him
+		local floor = groundAt(s.root.Position)
+		if not s.stones then
+			s.stones = {}
+			for i = 1, 16 do
+				local a = (i / 16) * math.pi * 2 + math.random() * 0.4
+				local d = 3.5 + math.random() * 5
+				local size = 0.35 + math.random() * 0.55
+				local stone = newPart("Stone", Enum.PartType.Block, Vector3.new(size, size * 0.7, size * 1.1), Color3.fromRGB(105 + math.random(-15, 15), 95, 82), Enum.Material.Slate)
+				stone.Parent = fx
+				local pos = groundAt(floor + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d))
+				table.insert(s.stones, { part = stone, pos = pos + Vector3.new(0, size * 0.35, 0), seed = math.random() * 100, yaw = math.random() * 6 })
+			end
+		end
+		for _, st in s.stones do
+			local k = 0.2 + 0.8 * u
+			local hop = math.max(0, math.noise(oc * 30, st.seed)) * 0.5 * k
+			st.part.CFrame = CFrame.new(st.pos + Vector3.new(math.noise(oc * 25, st.seed, 1) * 0.15 * k, hop, math.noise(oc * 25, st.seed, 2) * 0.15 * k))
+				* CFrame.Angles(math.noise(oc * 20, st.seed, 3) * 0.5 * k, st.yaw, math.noise(oc * 20, st.seed, 4) * 0.5 * k)
+		end
+		s.ringAtt.WorldPosition = floor + Vector3.new(0, 0.4, 0)
+		s.ring.Rate = 20 + 70 * u
 		if os.clock() >= s.nextRock then
-			s.nextRock = os.clock() + 0.09 - 0.05 * u
-			local f = s.feet[math.random(1, math.max(1, #s.feet))]
-			if f then
-				spawnRock(f.part.Position + Vector3.new(math.random(-30, 30) / 10, -0.6, math.random(-30, 30) / 10), 0.5 + 0.5 * u)
+			s.nextRock = os.clock() + 0.07 - 0.045 * u
+			for _ = 1, 2 do
+				local a = math.random() * math.pi * 2
+				local d = 2.5 + math.random() * 6
+				spawnRock(floor + Vector3.new(math.cos(a) * d, 0.2, math.sin(a) * d), 0.45 + 0.55 * u)
 			end
 		end
 	elseif action == "Jump" then
@@ -694,6 +1019,7 @@ remote.OnClientEvent:Connect(function(kind, a, b)
 		for _ = 1, 16 do
 			spawnRock(at + Vector3.new(math.random(-40, 40) / 10, 0.2, math.random(-40, 40) / 10), 1.3)
 		end
+		makeCracks(at)
 	end
 end)
 
