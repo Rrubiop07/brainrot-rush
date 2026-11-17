@@ -129,7 +129,7 @@ local function buildGui()
 	holder.Name = "Banner"
 	holder.BackgroundTransparency = 1
 	holder.AnchorPoint = Vector2.new(0.5, 0)
-	holder.Position = UDim2.new(0.5, 0, 0.12, 0)
+	holder.Position = UDim2.new(0.5, 0, 0.13, 0)
 	holder.Size = UDim2.fromOffset(600, 330) -- room for the badge pop
 	holder.ZIndex = 2
 	holder.Parent = gui
@@ -206,7 +206,8 @@ end
 local function updateGui(ui, t)
 	-- fit small screens, slam in big and settle
 	local vp = workspace.CurrentCamera.ViewportSize
-	local fit = math.clamp(math.min(vp.X / 660, vp.Y / 600), 0.5, 1.15)
+	-- Claude (user: "why do the countdowns and titles take the entire screen"): about a third of the old size
+	local fit = math.clamp(math.min(vp.X / 1300, vp.Y / 1150), 0.32, 0.6)
 	ui.scale.Scale = fit * (1 + 0.6 * (1 - ramp(t, 0, 0.22)))
 	local left = math.max(0, math.ceil(COUNTDOWN - t - 1e-6))
 	ui.count.Text = tostring(left)

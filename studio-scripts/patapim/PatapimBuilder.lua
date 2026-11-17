@@ -256,11 +256,12 @@ local function buildBody(rng)
 	end
 	-- the nose: a long tan droop from between the eyes down past the chin, ending in a bulb
 	local top = Vector3.new(0, 14.75, fz - 0.55)
-	local mid = Vector3.new(0, 13.4, fz - 1.35)
-	local tip = Vector3.new(0, 12.15, fz - 1.75)
+	-- Claude (user: "make his nose a bit longer"): reaches further down and out than before
+	local mid = Vector3.new(0, 13.2, fz - 1.55)
+	local tip = Vector3.new(0, 11.3, fz - 2.15)
 	add(rod("Nose", top, mid, 1.0, SKIN))
-	add(rod("Nose", mid, tip, 1.35, SKIN))
-	add(ball("NoseBulb", 1.75, tip + Vector3.new(0, -0.15, -0.05), SKIN))
+	add(rod("Nose", mid, tip, 1.4, SKIN))
+	add(ball("NoseBulb", 1.9, tip + Vector3.new(0, -0.2, -0.05), SKIN))
 	add(ball("NoseBridge", 1.05, top, SKIN))
 	-- a small smirk beside the nose
 	add(part("Mouth", Enum.PartType.Block, Vector3.new(1.0, 0.16, 0.2), CFrame.new(0.95, 13.25, fz - 0.55) * CFrame.Angles(0, 0, math.rad(14)), BROW))

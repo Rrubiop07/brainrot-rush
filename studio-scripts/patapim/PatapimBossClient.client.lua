@@ -301,12 +301,15 @@ local function makeTree(center, height, facing)
 	t.core.Parent = m
 	t.coreTop = newPart("Core", Enum.PartType.Cylinder, Vector3.new(1, 1, 1), ROOT:Lerp(BARK, 0.3), Enum.Material.Wood)
 	t.coreTop.Parent = m
-	-- when he tears out, the core is replaced by two halves that are shoved apart and topple outwards
-	t.halves = {}
-	for i = 1, 2 do
-		local h = newPart("CoreHalf", Enum.PartType.Block, Vector3.new(1, 1, 1), ROOT, Enum.Material.Wood, 1)
-		h.Parent = m
-		t.halves[i] = h
+	-- the hole he rips in the front of the trunk to force his way out (user: "not shredding the entire
+	-- tree ... he just rips a hole"): a dark opening with torn bark round its edge
+	t.hole = newPart("Hole", Enum.PartType.Cylinder, Vector3.new(0.4, 1, 1), Color3.fromRGB(28, 20, 14), Enum.Material.SmoothPlastic, 1)
+	t.hole.Parent = m
+	t.lips = {}
+	for i = 1, 10 do
+		local lip = newPart("TornBark", Enum.PartType.Block, Vector3.new(0.5, 1.6, 0.9), BARK:Lerp(ROOT, 0.3), Enum.Material.Wood, 1)
+		lip.Parent = m
+		t.lips[i] = lip
 	end
 	for s = 1, STRANDS do
 		local segs = {}
@@ -370,26 +373,28 @@ local function updateTree(t, T, reveal, total)
 	local top = H * 0.78 * grow
 	-- the core: thick at the bottom, narrower above; it splits apart with the front roots
 	local coreH = math.max(0.1, top * 0.55)
-	local coreD = 5.4 * (0.4 + 0.6 * grow) * (1 - split * 0.6)
+	local coreD = 5.4 * (0.4 + 0.6 * grow)
 	t.core.Size = Vector3.new(coreH, coreD, coreD)
 	t.core.CFrame = CFrame.new(c + Vector3.new(0, coreH / 2, 0) + down) * CFrame.Angles(0, 0, math.rad(90))
-	t.core.Transparency = if grow < 0.02 or split > 0 then 1 else 0
+	t.core.Transparency = if grow < 0.02 then 1 else 0
 	local topH = math.max(0.1, top * 0.5)
 	t.coreTop.Size = Vector3.new(topH, coreD * 0.72, coreD * 0.72)
 	t.coreTop.CFrame = CFrame.new(c + Vector3.new(0, coreH + topH / 2 - 0.5, 0) + down) * CFrame.Angles(0, 0, math.rad(90))
-	t.coreTop.Transparency = if grow < 0.02 or split > 0 then 1 else 0
-	-- torn in two: each half of the trunk is pushed out to its side and leans over, falling away
-	local right = Vector3.new(-front.Z, 0, front.X)
-	local fullH = top * 0.98
-	for i, h in t.halves do
-		local side = if i == 1 then -1 else 1
-		local push = 5.4 * split
-		local lean = math.rad(38) * split
-		h.Size = Vector3.new(2.6, math.max(0.1, fullH), 5.0)
-		local base = CFrame.lookAt(c + down, c + down + front)
-		local pivot = base * CFrame.new(side * 1.3, 0, 0)
-		h.CFrame = pivot * CFrame.new(side * push, 0, 0) * CFrame.Angles(0, 0, -side * lean) * CFrame.new(0, fullH / 2, 0)
-		h.Transparency = if split > 0 and sink < 1 then 0 else 1
+	t.coreTop.Transparency = if grow < 0.02 then 1 else 0
+	-- the hole: opens in the front of the trunk at his height as he forces through, torn bark round the rim
+	local holeY = math.min(top * 0.42, 10)
+	local holeD = 9.5 * split
+	local rim = c + front * (coreD / 2 + 0.15) + Vector3.new(0, holeY, 0) + down
+	local facing = CFrame.lookAt(rim, rim + front)
+	t.hole.Size = Vector3.new(0.4, math.max(0.1, holeD), math.max(0.1, holeD * 1.25))
+	t.hole.CFrame = facing * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(math.rad(90), 0, 0)
+	t.hole.Transparency = if split > 0.02 and sink < 1 then 0 else 1
+	for i, lip in t.lips do
+		local a = (i / #t.lips) * math.pi * 2
+		local edge = facing * CFrame.new(math.cos(a) * holeD * 0.5, math.sin(a) * holeD * 0.62, -0.3)
+		-- torn bark curls outwards, away from the hole
+		lip.CFrame = edge * CFrame.Angles(0, 0, a) * CFrame.Angles(math.rad(-55) * split, 0, 0) * CFrame.new(0, 0.6, 0.3)
+		lip.Transparency = if split > 0.05 and sink < 1 then 0 else 1
 	end
 	for s, strand in t.strands do
 		local a0 = strand.a0
@@ -403,12 +408,13 @@ local function updateTree(t, T, reveal, total)
 			local r = (4.3 - 1.7 * u) * (1 + 0.12 * math.sin(u * 7 + s))
 			local a = a0 + twist * u + shiver * 0.06
 			local p = c + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
-			-- torn apart: every root is ripped outwards to its own side, the ones in front the most, with the
-			-- tops flung wide (he shoves the trunk open to fit through)
-			if split > 0 then
+			-- the roots in front bend aside round the hole he forces through (only round his body, the rest of
+			-- the tree stays standing)
+			if split > 0 and frontness > 0.3 then
 				local right = Vector3.new(-front.Z, 0, front.X)
 				local side = right * (if dir0:Dot(right) >= 0 then 1 else -1)
-				p += (side * (5 + 6 * frontness) + front * 2.5 * frontness + dir0 * 2) * split * (0.25 + 0.75 * u)
+				local band = math.exp(-((u - 0.4) / 0.24) ^ 2)
+				p += (side * 3.4 + front * 1.4) * split * frontness * band
 			end
 			p += down
 			if prev then
@@ -453,13 +459,14 @@ local function updateTree(t, T, reveal, total)
 		l.part.CFrame = CFrame.new(pos + Vector3.new(shiver * 0.3, 0, 0))
 		l.part.Transparency = if pop < 0.02 then 1 else sink
 	end
-	-- the rip: a loud crack, a burst of dust and splinters flying off
+	-- the rip: a loud crack, dust and a few splinters from the hole
 	if T >= reveal and not t.tore then
 		t.tore = true
 		oneShot(SOUND_TEAR, c + Vector3.new(0, 6, 0), 3, 1.1)
 		t.emitter:Emit(50)
-		for _ = 1, 22 do
-			spawnRock(c + front * 2 + Vector3.new(math.random(-25, 25) / 10, math.random(20, 140) / 10, math.random(-25, 25) / 10), 1.7, true)
+		local holeAt = c + front * 3 + Vector3.new(0, math.min(H * 0.78 * 0.42, 10), 0)
+		for _ = 1, 10 do
+			spawnRock(holeAt + Vector3.new(math.random(-20, 20) / 10, math.random(-25, 25) / 10, math.random(-20, 20) / 10), 1.3, true)
 		end
 	end
 	-- dust while it grows and while he tears free
@@ -540,7 +547,7 @@ local function buildBanner()
 	holder.Name = "Banner"
 	holder.BackgroundTransparency = 1
 	holder.AnchorPoint = Vector2.new(0.5, 0)
-	holder.Position = UDim2.new(0.5, 0, 0.12, 0)
+	holder.Position = UDim2.new(0.5, 0, 0.13, 0)
 	holder.Size = UDim2.fromOffset(600, 330)
 	holder.Parent = gui
 	local scale = Instance.new("UIScale")
@@ -602,7 +609,8 @@ end
 -- returns true when a new second has just been shown (for the thump)
 local function updateBanner(ui, t, reveal)
 	local vp = workspace.CurrentCamera.ViewportSize
-	local fit = math.clamp(math.min(vp.X / 660, vp.Y / 600), 0.5, 1.15)
+	-- Claude (user: "why do the countdowns and titles take the entire screen"): about a third of the old size
+	local fit = math.clamp(math.min(vp.X / 1300, vp.Y / 1150), 0.32, 0.6)
 	ui.scale.Scale = fit * (1 + 0.6 * (1 - ramp(t, 0, 0.22)))
 	local left = math.max(0, math.ceil(reveal - t - 1e-6))
 	ui.count.Text = tostring(left)
@@ -780,10 +788,10 @@ local function animate(s, dt)
 				local back = TREE_BACK * (1 - e)
 				local jerk = (1 - u) * 0.35
 				move = CFrame.new(math.noise(T * 11, 2) * jerk, 0, back) * CFrame.Angles(math.noise(T * 9, 3) * jerk * 0.3, 0, math.noise(T * 9, 4) * jerk * 0.25)
-				-- arms grab the trunk and shove the two halves apart (out to the sides, straining), then a roar
-				-- with arms up and the head back
+				-- arms shove the edges of the hole apart as he squeezes through (straining), then a roar with
+				-- arms up and the head back
 				local roar = smooth((T - (reveal + 1.1)) / 0.4) * (1 - smooth((T - (total - 0.2)) / 0.3))
-				local shove = math.sin(math.clamp((T - reveal + 0.25) / 1.0, 0, 1) * math.pi)
+				local shove = math.sin(math.clamp((T - reveal + 0.25) / 1.0, 0, 1) * math.pi) * 0.7
 				local strain = math.noise(T * 14, 5) * 0.12 * shove
 				shL = CFrame.Angles(-0.9 * shove, 0, -1.25 * shove - 1.3 * roar + strain)
 				shR = CFrame.Angles(-0.9 * shove, 0, 1.25 * shove + 1.3 * roar - strain)
