@@ -269,20 +269,23 @@ refreshAFK()
 local clock = 0
 RunService.Heartbeat:Connect(function(dt)
 	-- Same layout scaling as MatchHUD so the buttons line up with its left column.
+	-- Claude (Nov 2026 arcade HUD): phones use the HUD's bigger phone scale, and Spectate sits beside the
+	-- menu column at the top so it stays clear of the thumbstick.
 	local camera = workspace.CurrentCamera
+	local phone = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	if camera then
 		local vp = camera.ViewportSize
-		scale.Scale = math.max(0.35, math.min(vp.X / 1280, math.max(1, vp.Y - 40) / 720))
+		scale.Scale = math.max(0.35, math.min(vp.X / (if phone then 900 else 1280), math.max(1, vp.Y - 40) / (if phone then 500 else 720)))
 		root.Size = UDim2.fromOffset(vp.X / scale.Scale, math.max(1, vp.Y - 40) / scale.Scale)
 	end
-	spectateButton.Position = UDim2.new(0, 20, 0.5, 158)
+	spectateButton.Position = if phone then UDim2.fromOffset(192, 76) else UDim2.new(0, 24, 0.5, 158)
 	afkButton.Position = UDim2.new(0, 96, 0.5, 158)
 	bar.Position = UDim2.new(0.5, -220, 1, -170)
 	exitButton.Position = UDim2.new(0.5, -90, 1, -210)
 
 	local inMatch = player.Character and player.Character:GetAttribute("InMatch") == true
 	spectateButton.Visible = not inMatch
-	afkButton.Visible = not inMatch
+	afkButton.Visible = false -- Claude: the HUD's BOARD TRAIN button does this now (same SetAFK switch)
 	if inMatch and spectating then
 		stopSpectating()
 	end
