@@ -20,6 +20,11 @@ function Presentation.Prepare(enemy)
 		or enemy.Name == "UdinDinDinDun" and "Bench" -- Claude: bench press entrance (drawn by UdinAnimation)
 		or enemy.Name == "LiriliLarila" and "Storm" -- Claude: boss countdown + sand storm (drawn by LiriliBossEntrance)
 		or enemy.Name == "LaVacaSaturnita" and "Cosmos" -- Claude: supernova + black hole (drawn by SaturnitaEntrance)
+		or enemy.Name == "BrrBrrPatapimBoss" and "Tree" -- Claude: a big tree grows, splits, he roars (PatapimBossClient)
+		-- Claude (Nov 16): any template can pick one of the shared entrances ("Sand" tornado or "Bush") by the
+		-- SpawnEntrance attribute; the imported Merge a Brainrot roster does (RosterTemplateBuilder).
+		or (enemy:GetAttribute("SpawnEntrance") == "Sand" and "Sand")
+		or (enemy:GetAttribute("SpawnEntrance") == "Bush" and "Bush")
 	if not kind or pending[enemy] then
 		return
 	end
@@ -35,6 +40,7 @@ function Presentation.Prepare(enemy)
 		or kind == "Bench" and 4.6
 		or kind == "Storm" and 13.7
 		or kind == "Cosmos" and 10.9
+		or kind == "Tree" and 7.0 -- Shared.Logic.TreeBoss.Config.SpawnDuration (Claude, Nov 17: longer, so every growth phase shows)
 		or 1.65
 	-- Frigo becomes visible inside the tornado; Uvanito when he jumps out of the full-grown bush.
 	-- Claude: Crocodilo appears inside the pot's leaves at 1.35 s, dances on top, hops off at 3.3 s.
@@ -46,6 +52,7 @@ function Presentation.Prepare(enemy)
 		or kind == "Bench" and 0.2
 		or kind == "Storm" and 13.0
 		or kind == "Cosmos" and 10.0 -- Claude: Saturnita appears inside the black hole at 0
+		or kind == "Tree" and 5.0 -- Shared.Logic.TreeBoss.Config.TreeReveal: the trunk splits open and he forces his way out
 		or 1
 	local humanoid = enemy:FindFirstChildOfClass("Humanoid")
 	local record = {

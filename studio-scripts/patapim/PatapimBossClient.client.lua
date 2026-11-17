@@ -1,0 +1,764 @@
+-- Claude (Nov 17 2026): StarterPlayerScripts.PatapimBossClient. Everything players SEE and HEAR of
+-- Brr Brr Patapim (the server brain is ServerScriptService.PatapimBossBehavior, numbers in
+-- Shared.Logic.TreeBoss). Ronaldo's brief:
+--   "hum at players before he jumps", "shake the ground slightly, you feel it more when you're closer",
+--   "charges up a jump and there's dust/rock particles shaking around his feet", "the red circle indicator
+--   when he lands", and the spawn: "a tree grows and shows all its phases, the trunk twists on itself like
+--   multiple roots, leaves sprout, then he detaches himself, forcing himself out of the tree".
+-- Reads the boss's attributes (BossAction, ActionAt, ActionDur, ActionFrom/To/Apex, StrikeUser, StrikeAt,
+-- StrikeRadius, Spawning, SpawnAt, SpawnDuration, SpawnGround, SpawnHeight) and the PatapimBossEffects
+-- remote ("Land", "Enrage"), so every player sees the same thing at the same time.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Debris = game:GetService("Debris")
+
+local player = Players.LocalPlayer
+local remote = ReplicatedStorage:WaitForChild("PatapimBossEffects")
+
+local SOUND_HUM = "rbxassetid://9125459831" -- deep humming buzz (Pro Sound Effects, Roblox library)
+local SOUND_RUMBLE = "rbxassetid://9125874392" -- large stone rattling in place
+local SOUND_LAND = "rbxassetid://9125877018" -- deep rumbling rock clunk
+local SOUND_GROW = "rbxassetid://9120251698" -- low rumble (the train rumble, already in the game)
+local SOUND_ROAR = "rbxassetid://9113971531" -- deep creature growl
+
+local RED = Color3.fromRGB(255, 52, 40)
+local DUST = Color3.fromRGB(150, 122, 92)
+local BARK = Color3.fromRGB(150, 100, 62)
+local ROOT = Color3.fromRGB(101, 67, 43)
+local LEAF_L = Color3.fromRGB(124, 179, 66)
+local LEAF_D = Color3.fromRGB(47, 93, 34)
+
+local fx = Instance.new("Folder")
+fx.Name = "PatapimBossFX"
+fx.Parent = workspace
+
+local bosses = {} -- model -> state
+local rocks = {} -- flying pebbles: { part, from, vel, t0 }
+local shakeNow = 0 -- strongest ground shake this frame (0..1)
+
+local function now()
+	return workspace:GetServerTimeNow()
+end
+local function flat(v)
+	return Vector3.new(v.X, 0, v.Z)
+end
+local function smooth(u)
+	u = math.clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+
+local function newPart(name, shape, size, color, material, transparency)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Shape = shape or Enum.PartType.Block
+	p.Size = size
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Transparency = transparency or 0
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	return p
+end
+-- a cylinder lying from a to b
+local function rodCFrame(a, b)
+	local mid = (a + b) / 2
+	if (b - a).Magnitude < 0.001 then
+		return CFrame.new(mid)
+	end
+	return CFrame.lookAt(mid, b) * CFrame.Angles(0, math.rad(90), 0)
+end
+local function sound(id, parent, volume, speed, looped)
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.Volume = volume or 1
+	s.PlaybackSpeed = speed or 1
+	s.Looped = looped or false
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = 20
+	s.RollOffMaxDistance = 160
+	s.Parent = parent
+	return s
+end
+local function oneShot(id, at, volume, speed)
+	local a = Instance.new("Attachment")
+	a.WorldPosition = at
+	a.Parent = workspace.Terrain
+	local s = sound(id, a, volume, speed)
+	s:Play()
+	Debris:AddItem(a, 6)
+end
+
+-- the map below a point (not players, enemies or effects)
+local function groundAt(pos)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore = { fx }
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(ignore, p.Character)
+		end
+	end
+	for _, f in workspace:GetChildren() do
+		if f.Name == "ActiveEnemies" or f.Name == "EnemyCorpses" then
+			table.insert(ignore, f)
+		end
+	end
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	local hit = workspace:Raycast(pos + Vector3.new(0, 8, 0), Vector3.new(0, -80, 0), params)
+	return if hit then hit.Position else Vector3.new(pos.X, pos.Y, pos.Z)
+end
+
+-- ground shake felt by this player: stronger the closer they are to `at`
+local function shakeFrom(at, strength, range)
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local char = player.Character
+	local from = if char and char:FindFirstChild("HumanoidRootPart") then char.HumanoidRootPart.Position else cam.CFrame.Position
+	local d = (from - at).Magnitude
+	local k = math.clamp(1 - d / range, 0, 1)
+	shakeNow = math.max(shakeNow, strength * k * k)
+end
+
+-- pebbles hopping out of the ground
+local function spawnRock(at, power)
+	local size = math.random() * 0.35 + 0.25
+	local p = newPart("Pebble", Enum.PartType.Block, Vector3.new(size, size * 0.8, size), Color3.fromRGB(110 + math.random(-15, 15), 96, 82), Enum.Material.Slate)
+	p.CFrame = CFrame.new(at) * CFrame.Angles(math.random() * 6, math.random() * 6, 0)
+	p.Parent = fx
+	local a = math.random() * math.pi * 2
+	local vel = Vector3.new(math.cos(a) * (2 + math.random() * 4) * power, (5 + math.random() * 7) * power, math.sin(a) * (2 + math.random() * 4) * power)
+	table.insert(rocks, { part = p, from = at, vel = vel, t0 = os.clock(), spin = Vector3.new(math.random() * 8, math.random() * 8, 0) })
+end
+
+local function dustEmitter(parent, rate)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.Color = ColorSequence.new(DUST)
+	e.LightEmission = 0
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 3.2) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(0.6, 1.1)
+	e.Speed = NumberRange.new(2, 5)
+	e.SpreadAngle = Vector2.new(70, 70)
+	e.Acceleration = Vector3.new(0, 2, 0)
+	e.Rate = rate or 0
+	e.RotSpeed = NumberRange.new(-60, 60)
+	e.Rotation = NumberRange.new(0, 360)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Parent = parent
+	return e
+end
+
+------------------------------------------------------------------------------------------------------------
+-- The red circle
+------------------------------------------------------------------------------------------------------------
+local SEGMENTS = 36
+local function makeCircle(radius)
+	local m = Instance.new("Model")
+	m.Name = "PatapimStrikeCircle"
+	local disc = newPart("Disc", Enum.PartType.Cylinder, Vector3.new(0.12, radius * 2, radius * 2), RED, Enum.Material.Neon, 0.78)
+	disc.Parent = m
+	local fill = newPart("Fill", Enum.PartType.Cylinder, Vector3.new(0.16, 0.1, 0.1), RED, Enum.Material.Neon, 0.45)
+	fill.Parent = m
+	local ring = {}
+	for i = 1, SEGMENTS do
+		local seg = newPart("Edge", Enum.PartType.Block, Vector3.new(0.35, 0.22, radius * 2 * math.pi / SEGMENTS + 0.1), RED, Enum.Material.Neon, 0.05)
+		seg.Parent = m
+		ring[i] = seg
+	end
+	m.Parent = fx
+	return { model = m, disc = disc, fill = fill, ring = ring, radius = radius }
+end
+local function placeCircle(c, at, fillShare, locked, t)
+	local flatUp = CFrame.Angles(0, 0, math.rad(90))
+	local pulse = if locked then 0.5 + 0.5 * math.sin(t * 18) else 0
+	c.disc.CFrame = CFrame.new(at + Vector3.new(0, 0.12, 0)) * flatUp
+	c.disc.Transparency = 0.78 - pulse * 0.12
+	local r = c.radius * math.clamp(fillShare, 0, 1)
+	c.fill.Size = Vector3.new(0.16, math.max(0.1, r * 2), math.max(0.1, r * 2))
+	c.fill.CFrame = CFrame.new(at + Vector3.new(0, 0.16, 0)) * flatUp
+	for i, seg in c.ring do
+		local a = (i / SEGMENTS) * math.pi * 2
+		local p = at + Vector3.new(math.cos(a) * c.radius, 0.2, math.sin(a) * c.radius)
+		seg.CFrame = CFrame.lookAt(p, p + Vector3.new(-math.sin(a), 0, math.cos(a)))
+		seg.Transparency = 0.05 + pulse * 0.25
+	end
+end
+
+------------------------------------------------------------------------------------------------------------
+-- The entrance tree: grows from a sapling, the trunk is several roots twisting round each other, branches
+-- reach out, leaves sprout, it shakes, then he tears himself out of the front and the tree sinks away.
+------------------------------------------------------------------------------------------------------------
+local STRANDS = 8
+local TREE_BACK = 4.5 -- studs between the tree's middle and where he ends up standing
+local STRAND_SEGS = 9
+local LEAVES = 26
+
+local function makeTree(center, height, facing)
+	local m = Instance.new("Model")
+	m.Name = "PatapimTree"
+	local t = { model = m, center = center, height = height, facing = facing, strands = {}, roots = {}, branches = {}, leaves = {}, falling = {} }
+	t.mound = newPart("Mound", Enum.PartType.Ball, Vector3.new(1, 1, 1), Color3.fromRGB(92, 68, 46), Enum.Material.Ground)
+	t.mound.Parent = m
+	t.crack = newPart("Crack", Enum.PartType.Cylinder, Vector3.new(0.1, 1, 1), Color3.fromRGB(40, 30, 22), Enum.Material.Slate)
+	t.crack.Parent = m
+	t.sapling = newPart("Sapling", Enum.PartType.Cylinder, Vector3.new(1, 0.5, 0.5), BARK, Enum.Material.Wood)
+	t.sapling.Parent = m
+	t.sprout = newPart("Sprout", Enum.PartType.Ball, Vector3.new(1, 1, 1), LEAF_L, Enum.Material.Grass)
+	t.sprout.Parent = m
+	-- a dark solid core, so the twisting roots read as one trunk rather than a cage
+	t.core = newPart("Core", Enum.PartType.Cylinder, Vector3.new(1, 1, 1), ROOT, Enum.Material.Wood)
+	t.core.Parent = m
+	t.coreTop = newPart("Core", Enum.PartType.Cylinder, Vector3.new(1, 1, 1), ROOT:Lerp(BARK, 0.3), Enum.Material.Wood)
+	t.coreTop.Parent = m
+	for s = 1, STRANDS do
+		local segs = {}
+		for j = 1, STRAND_SEGS do
+			local p = newPart("Strand", Enum.PartType.Cylinder, Vector3.new(1, 1, 1), if s % 2 == 0 then BARK else BARK:Lerp(ROOT, 0.45), Enum.Material.Wood)
+			p.Parent = m
+			segs[j] = p
+		end
+		t.strands[s] = { segs = segs, a0 = (s / STRANDS) * math.pi * 2 }
+		local root = newPart("Root", Enum.PartType.Cylinder, Vector3.new(1, 1, 1), ROOT, Enum.Material.Wood)
+		root.Parent = m
+		t.roots[s] = root
+	end
+	for b = 1, 6 do
+		local p = newPart("Branch", Enum.PartType.Cylinder, Vector3.new(1, 0.9, 0.9), BARK, Enum.Material.Wood)
+		p.Parent = m
+		t.branches[b] = { part = p, a = (b / 6) * math.pi * 2 + 0.3 }
+	end
+	local rng = Random.new(11)
+	for l = 1, LEAVES do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local up = rng:NextNumber(-0.25, 1)
+		local p = newPart("Leaf", Enum.PartType.Ball, Vector3.new(1, 1, 1), if l % 3 == 0 then LEAF_D else LEAF_L, Enum.Material.Grass, 1)
+		p.Parent = m
+		t.leaves[l] = { part = p, a = a, up = up, out = rng:NextNumber(0.55, 1.05), size = rng:NextNumber(3.2, 5.2), popAt = rng:NextNumber(3.0, 4.3) }
+	end
+	t.dust = Instance.new("Attachment")
+	t.dust.WorldPosition = center + Vector3.new(0, 0.5, 0)
+	t.dust.Parent = workspace.Terrain
+	t.emitter = dustEmitter(t.dust, 0)
+	t.rumble = sound(SOUND_GROW, t.dust, 1.2, 0.55, true)
+	t.rumble:Play()
+	m.Parent = fx
+	return t
+end
+
+-- `T` = seconds since the entrance started, `reveal` = when he becomes visible, `total` = entrance length
+local function updateTree(t, T, reveal, total)
+	local c, H = t.center, t.height
+	local grow = smooth((T - 0.7) / 2.5) -- the trunk
+	local sink = smooth((T - (reveal + 1.0)) / (total - reveal - 1.0)) -- the tree sinking away at the end
+	local split = smooth((T - reveal) / 0.9) -- the front of the trunk tearing open
+	local shiver = if T > 4.3 and T < reveal + 0.8 then (math.noise(T * 9, 1) * 0.5) else 0
+	local down = Vector3.new(0, -H * 0.9 * sink, 0)
+	local front = Vector3.new(t.facing.X, 0, t.facing.Z)
+	-- 1) the ground cracks and a mound of dirt pushes up, a sapling pokes out
+	local mound = smooth(T / 0.6) * (1 - sink)
+	t.mound.Size = Vector3.new(9, 3, 9) * math.max(0.05, mound)
+	t.mound.CFrame = CFrame.new(c + Vector3.new(0, -0.6, 0))
+	t.crack.Size = Vector3.new(0.1, 13 * mound + 0.1, 13 * mound + 0.1)
+	t.crack.CFrame = CFrame.new(c + Vector3.new(0, 0.06, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	local sap = smooth(T / 0.8) * (1 - grow)
+	t.sapling.Size = Vector3.new(math.max(0.1, 4 * sap), 0.6, 0.6)
+	t.sapling.CFrame = CFrame.new(c + Vector3.new(0, 2 * sap, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	t.sapling.Transparency = if sap < 0.03 then 1 else 0
+	t.sprout.Size = Vector3.new(1, 1, 1) * math.max(0.1, 1.4 * sap)
+	t.sprout.CFrame = CFrame.new(c + Vector3.new(0, 4 * sap, 0))
+	t.sprout.Transparency = if sap < 0.03 then 1 else 0
+	-- 2) the trunk: roots twisting round each other as they climb; the twist tightens as it grows
+	local twist = 0.4 + 2.4 * grow
+	local top = H * 0.78 * grow
+	-- the core: thick at the bottom, narrower above; it splits apart with the front roots
+	local coreH = math.max(0.1, top * 0.55)
+	local coreD = 5.4 * (0.4 + 0.6 * grow) * (1 - split * 0.6)
+	t.core.Size = Vector3.new(coreH, coreD, coreD)
+	t.core.CFrame = CFrame.new(c + Vector3.new(0, coreH / 2, 0) + down) * CFrame.Angles(0, 0, math.rad(90))
+	t.core.Transparency = if grow < 0.02 then 1 else 0
+	local topH = math.max(0.1, top * 0.5)
+	t.coreTop.Size = Vector3.new(topH, coreD * 0.72, coreD * 0.72)
+	t.coreTop.CFrame = CFrame.new(c + Vector3.new(0, coreH + topH / 2 - 0.5, 0) + down) * CFrame.Angles(0, 0, math.rad(90))
+	t.coreTop.Transparency = if grow < 0.02 then 1 else 0
+	for s, strand in t.strands do
+		local a0 = strand.a0
+		-- strands at the front are pushed apart when he breaks out
+		local dir0 = Vector3.new(math.cos(a0), 0, math.sin(a0))
+		local frontness = math.max(0, dir0:Dot(front))
+		local prev
+		for j = 0, STRAND_SEGS do
+			local u = j / STRAND_SEGS
+			local y = top * u
+			local r = (4.3 - 1.7 * u) * (1 + 0.12 * math.sin(u * 7 + s))
+			local a = a0 + twist * u + shiver * 0.06
+			local p = c + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
+			-- tearing open: the front strands bend outwards and to the sides
+			if split > 0 and frontness > 0.2 then
+				local side = Vector3.new(-front.Z, 0, front.X) * (if math.sin(a0 - math.atan2(front.Z, front.X)) > 0 then 1 else -1)
+				p += (side * 4 + front * 1.5) * split * frontness * math.sin(u * math.pi)
+			end
+			p += down
+			if prev then
+				local seg = strand.segs[j]
+				local d = (2.5 - 1.2 * u) * (0.35 + 0.65 * grow)
+				seg.Size = Vector3.new((p - prev).Magnitude + 0.5, d, d)
+				seg.CFrame = rodCFrame(prev, p)
+				seg.Transparency = if grow < 0.02 then 1 else 0
+			end
+			prev = p
+		end
+		-- a root flaring out over the ground at the base of each strand
+		local root = t.roots[s]
+		local rlen = 4.5 * grow
+		local from = c + Vector3.new(math.cos(a0) * 4, 0.5, math.sin(a0) * 4) + down
+		local to = c + Vector3.new(math.cos(a0 - 0.25) * (4 + rlen), 0.25, math.sin(a0 - 0.25) * (4 + rlen)) + down
+		root.Size = Vector3.new(math.max(0.1, rlen + 0.4), 1.1 * grow + 0.05, 1.1 * grow + 0.05)
+		root.CFrame = rodCFrame(from, to)
+		root.Transparency = if grow < 0.02 then 1 else 0
+	end
+	-- 3) branches reach out of the top
+	local reach = smooth((T - 2.4) / 1.4)
+	local crown = c + Vector3.new(0, top, 0) + down
+	for _, b in t.branches do
+		local tip = crown + Vector3.new(math.cos(b.a) * 6.5 * reach, 3 * reach, math.sin(b.a) * 6.5 * reach)
+		b.part.Size = Vector3.new(math.max(0.1, (tip - crown).Magnitude), 0.9, 0.9)
+		b.part.CFrame = rodCFrame(crown, tip)
+		b.part.Transparency = if reach < 0.03 then 1 else 0
+	end
+	-- 4) leaves sprout one by one (pop with a little overshoot); they drop off when he breaks out
+	for _, l in t.leaves do
+		local k = math.clamp((T - l.popAt) / 0.35, 0, 1)
+		local pop = if k < 1 then math.sin(k * math.pi * 0.5) * (1 + 0.25 * math.sin(k * math.pi)) else 1
+		local pos = crown + Vector3.new(math.cos(l.a) * 7 * l.out, 2 + l.up * 5, math.sin(l.a) * 7 * l.out)
+		if split > 0 then
+			-- shaken loose: falls and rolls a bit
+			local fall = math.clamp(T - reveal - l.out * 0.4, 0, 3)
+			pos += Vector3.new(math.cos(l.a) * fall * 2, -fall * fall * 6, math.sin(l.a) * fall * 2)
+			pos = Vector3.new(pos.X, math.max(pos.Y, c.Y + l.size * 0.3), pos.Z)
+		end
+		l.part.Size = Vector3.new(1, 1, 1) * math.max(0.1, l.size * pop * (1 - sink * 0.7))
+		l.part.CFrame = CFrame.new(pos + Vector3.new(shiver * 0.3, 0, 0))
+		l.part.Transparency = if pop < 0.02 then 1 else sink
+	end
+	-- dust while it grows and while he tears free
+	t.emitter.Rate = if T < 3.2 then 25 * grow + 10 elseif T > reveal - 0.3 and T < reveal + 1.2 then 60 else 4
+	t.rumble.Volume = 1.2 * (1 - sink)
+end
+
+local function removeTree(t)
+	if t.model then
+		t.model:Destroy()
+	end
+	if t.dust then
+		t.dust:Destroy()
+	end
+	t.model = nil
+end
+
+------------------------------------------------------------------------------------------------------------
+-- One boss
+------------------------------------------------------------------------------------------------------------
+local function findPart(visual, name, side)
+	local best
+	for _, p in visual:GetDescendants() do
+		if p:IsA("BasePart") and p.Name == name then
+			local x = visual.Parent.Pivot.CFrame:PointToObjectSpace(p.Position).X
+			if (side < 0 and x < 0) or (side > 0 and x > 0) then
+				best = p
+			end
+		end
+	end
+	return best
+end
+
+local function setup(model)
+	local root = model:WaitForChild("HumanoidRootPart", 5)
+	local visual = model:WaitForChild("Visual", 5)
+	local pivot = model:WaitForChild("Pivot", 5)
+	local body = visual and visual:WaitForChild("Body", 5)
+	if not (root and visual and pivot and body) then
+		return nil
+	end
+	local s = {
+		model = model,
+		root = root,
+		pivot = pivot,
+		body = body,
+		move = root:FindFirstChild("MoveJoint"),
+		waist = body:FindFirstChild("Waist"),
+		hipL = body:FindFirstChild("HipL"),
+		hipR = body:FindFirstChild("HipR"),
+		shL = body:FindFirstChild("ShoulderL"),
+		shR = body:FindFirstChild("ShoulderR"),
+		phase = 0,
+		lastStep = 0,
+		lastAction = nil,
+		lastActionAt = 0,
+		nextRock = 0,
+	}
+	-- dust at each foot
+	s.feet = {}
+	for _, side in { -1, 1 } do
+		local foot = findPart(visual, "Foot", side)
+		if foot then
+			local a = Instance.new("Attachment")
+			a.Name = "PatapimDust"
+			a.Position = Vector3.new(0, -0.6, 0)
+			a.Parent = foot
+			table.insert(s.feet, { part = foot, att = a, emitter = dustEmitter(a, 0) })
+		end
+	end
+	s.hum = sound(SOUND_HUM, body, 2.2, 0.85, false)
+	s.rattle = sound(SOUND_RUMBLE, body, 1.4, 0.7, true)
+	s.irises = {}
+	for _, p in visual:GetDescendants() do
+		if p:IsA("BasePart") and p.Name == "EyeIris" then
+			table.insert(s.irises, p)
+		end
+	end
+	return s
+end
+
+local function clearCircle(s)
+	if s.circle then
+		s.circle.model:Destroy()
+		s.circle = nil
+	end
+end
+
+local function teardown(s)
+	clearCircle(s)
+	if s.tree then
+		removeTree(s.tree)
+		s.tree = nil
+	end
+	for _, f in s.feet do
+		if f.att.Parent then
+			f.att:Destroy()
+		end
+	end
+	if s.hum then
+		s.hum:Destroy()
+	end
+	if s.rattle then
+		s.rattle:Destroy()
+	end
+end
+
+local function charOf(userId)
+	local p = userId and Players:GetPlayerByUserId(userId)
+	local c = p and p.Character
+	return c and c:FindFirstChild("HumanoidRootPart") and c
+end
+
+local function animate(s, dt)
+	local m = s.model
+	local t = now()
+	local waist, hipL, hipR, shL, shR = CFrame.identity, CFrame.identity, CFrame.identity, CFrame.identity, CFrame.identity
+	local move = CFrame.identity
+	local dustRate = 0
+	local dead = m:GetAttribute("Ragdolled") or m:GetAttribute("BossAction") == "Dead"
+
+	-- the entrance
+	local spawning = m:GetAttribute("Spawning") and m:GetAttribute("SpawnKind") == "Tree"
+	if spawning then
+		local at = m:GetAttribute("SpawnAt") or t
+		local total = m:GetAttribute("SpawnDuration") or 7
+		local reveal = total - 2.0
+		local T = t - at
+		local ground = m:GetAttribute("SpawnGround")
+		if not s.tree and typeof(ground) == "Vector3" and T < total then
+			local h = m:GetAttribute("SpawnHeight") or 18
+			local facing = flat(s.root.CFrame.LookVector).Unit
+			-- the tree grows just behind his spot; he starts inside it and pulls himself out to the front
+			s.tree = makeTree(ground - facing * TREE_BACK, h * 1.45, facing)
+		end
+		if s.tree then
+			updateTree(s.tree, T, reveal, total)
+			if T < reveal + 1.0 then
+				shakeFrom(ground, if T > 4.3 then 0.55 else 0.3, 110)
+			end
+			if T >= reveal then
+				-- forcing himself out: from inside the trunk to his spot in front, struggling as he goes
+				local u = math.clamp((T - reveal) / 1.1, 0, 1)
+				local e = 1 - (1 - u) ^ 2
+				local back = TREE_BACK * (1 - e)
+				local jerk = (1 - u) * 0.35
+				move = CFrame.new(math.noise(T * 11, 2) * jerk, 0, back) * CFrame.Angles(math.noise(T * 9, 3) * jerk * 0.3, 0, math.noise(T * 9, 4) * jerk * 0.25)
+				-- arms shove forward to pull free, then a roar with arms up and the head back
+				local roar = smooth((T - (reveal + 1.1)) / 0.4) * (1 - smooth((T - (total - 0.2)) / 0.3))
+				shL = CFrame.Angles(-1.2 * (1 - e), 0, -1.3 * roar)
+				shR = CFrame.Angles(-1.2 * (1 - e), 0, 1.3 * roar)
+				waist = CFrame.Angles(0.25 * roar + -0.2 * (1 - e), 0, 0)
+				if roar > 0.05 and not s.roared then
+					s.roared = true
+					oneShot(SOUND_ROAR, s.body.Position, 3, 0.65)
+				end
+				if roar > 0 then
+					shakeFrom(s.root.Position, 0.45 * roar, 90)
+				end
+			end
+		end
+	elseif s.tree then
+		removeTree(s.tree)
+		s.tree = nil
+	end
+
+	local action = m:GetAttribute("BossAction")
+	local actionAt = m:GetAttribute("ActionAt") or 0
+	local dur = math.max(0.05, m:GetAttribute("ActionDur") or 1)
+	local u = math.clamp((t - actionAt) / dur, 0, 1)
+	if action ~= s.lastAction or actionAt ~= s.lastActionAt then
+		-- a new move started
+		if action == "Charge" then
+			s.hum.TimePosition = 0
+			s.hum.PlaybackSpeed = 0.75
+			s.hum:Play()
+			s.rattle:Play()
+		elseif action ~= "Charge" then
+			s.rattle:Stop()
+		end
+		if action == "Walk" or action == "Dead" then
+			clearCircle(s)
+		end
+		s.lastAction, s.lastActionAt = action, actionAt
+	end
+
+	if dead then
+		clearCircle(s)
+		s.rattle:Stop()
+	elseif spawning then
+		-- the entrance above sets his pose
+	elseif action == "Charge" then
+		-- crouch, lean in, hum (the body buzzes), arms spread; dust and pebbles shake around the feet
+		local e = smooth(u * 1.4)
+		local buzz = 0.05 + 0.12 * u
+		waist = CFrame.new(math.noise(t * 40, 5) * buzz, -1.1 * e + math.noise(t * 40, 6) * buzz, 0.4 * e) * CFrame.Angles(-0.16 * e, 0, 0)
+		shL = CFrame.Angles(-0.25 * e, 0, -0.75 * e)
+		shR = CFrame.Angles(-0.25 * e, 0, 0.75 * e)
+		hipL = CFrame.Angles(0, 0, -0.05 * e)
+		hipR = CFrame.Angles(0, 0, 0.05 * e)
+		s.hum.PlaybackSpeed = 0.75 + 0.3 * u
+		dustRate = 18 + 40 * u
+		shakeFrom(s.root.Position, 0.15 + 0.35 * u, 80)
+		if os.clock() >= s.nextRock then
+			s.nextRock = os.clock() + 0.09 - 0.05 * u
+			local f = s.feet[math.random(1, math.max(1, #s.feet))]
+			if f then
+				spawnRock(f.part.Position + Vector3.new(math.random(-30, 30) / 10, -0.6, math.random(-30, 30) / 10), 0.5 + 0.5 * u)
+			end
+		end
+	elseif action == "Jump" then
+		-- draw the body on the server's arc every frame (the server only moves the root 30 times a second)
+		local from, to, apex = m:GetAttribute("ActionFrom"), m:GetAttribute("ActionTo"), m:GetAttribute("ActionApex") or 0
+		if typeof(from) == "Vector3" and typeof(to) == "Vector3" then
+			local p = from:Lerp(to, u) + Vector3.new(0, apex * 4 * u * (1 - u), 0)
+			move = CFrame.new(s.root.CFrame:VectorToObjectSpace(p - s.root.Position))
+		end
+		local tuck = math.sin(u * math.pi)
+		hipL = CFrame.Angles(-0.35 * tuck, 0, -0.12 * tuck)
+		hipR = CFrame.Angles(0.25 * tuck, 0, 0.12 * tuck)
+		shL = CFrame.Angles(0, 0, -1.6 * tuck)
+		shR = CFrame.Angles(0, 0, 1.6 * tuck)
+		waist = CFrame.Angles(0.15 * tuck, 0, 0)
+		if u < 0.15 then
+			dustRate = 60
+		end
+	elseif action == "Land" then
+		local k = math.clamp((t - actionAt) / 0.45, 0, 1)
+		local squash = (1 - k) ^ 2
+		waist = CFrame.new(0, -1.4 * squash, 0) * CFrame.Angles(-0.2 * squash, 0, 0)
+		shL = CFrame.Angles(0, 0, -0.5 * squash)
+		shR = CFrame.Angles(0, 0, 0.5 * squash)
+	else
+		-- walking: heavy stomps; each footfall thumps the ground a little
+		local speed = m:GetAttribute("MotionSpeed") or 0
+		local k = math.clamp(speed / 9, 0, 1)
+		s.phase += dt * (2.2 + speed * 0.25) * (if k > 0 then 1 else 0)
+		local sw = math.sin(s.phase) * 0.3 * k
+		hipL = CFrame.Angles(sw, 0, 0)
+		hipR = CFrame.Angles(-sw, 0, 0)
+		shL = CFrame.Angles(-sw * 0.9, 0, -0.05)
+		shR = CFrame.Angles(sw * 0.9, 0, 0.05)
+		waist = CFrame.new(0, -math.abs(math.cos(s.phase)) * 0.3 * k, 0) * CFrame.Angles(0, 0, math.sin(s.phase) * 0.05 * k)
+		local step = math.floor(s.phase / math.pi)
+		if k > 0.2 and step ~= s.lastStep then
+			s.lastStep = step
+			local f = s.feet[(step % 2) + 1]
+			if f then
+				f.emitter:Emit(6)
+				shakeFrom(f.part.Position, 0.18, 55)
+			end
+		end
+	end
+
+	-- the red circle: follows the target while he charges, stops (and pulses) when he commits, fills up
+	-- until he lands
+	local strikeUser = m:GetAttribute("StrikeUser")
+	if not dead and strikeUser and (action == "Charge" or action == "Jump") then
+		local radius = m:GetAttribute("StrikeRadius") or 11
+		if not s.circle then
+			s.circle = makeCircle(radius)
+		end
+		local strikeAt = m:GetAttribute("StrikeAt")
+		local at
+		if typeof(strikeAt) == "Vector3" then
+			at = strikeAt
+		else
+			local c = charOf(strikeUser)
+			at = if c then groundAt(c.HumanoidRootPart.Position) else nil
+		end
+		if at then
+			local share = if action == "Charge" then u * 0.45 else 0.45 + 0.55 * u
+			placeCircle(s.circle, at, share, typeof(strikeAt) == "Vector3", t)
+		end
+	elseif action ~= "Charge" and action ~= "Jump" then
+		clearCircle(s)
+	end
+
+	for _, f in s.feet do
+		f.emitter.Rate = dustRate
+	end
+	-- enraged: the eyes turn red
+	if m:GetAttribute("Enraged") and not s.enragedLook then
+		s.enragedLook = true
+		for _, p in s.irises do
+			p.Color = RED
+			p.Material = Enum.Material.Neon
+		end
+	end
+
+	if s.move then
+		s.move.Transform = move
+	end
+	if s.waist then
+		s.waist.Transform = waist
+	end
+	if s.hipL then
+		s.hipL.Transform = hipL
+	end
+	if s.hipR then
+		s.hipR.Transform = hipR
+	end
+	if s.shL then
+		s.shL.Transform = shL
+	end
+	if s.shR then
+		s.shR.Transform = shR
+	end
+end
+
+------------------------------------------------------------------------------------------------------------
+-- Landing: shockwave ring, a burst of dust and rocks, a thud, and the strongest shake near him
+------------------------------------------------------------------------------------------------------------
+remote.OnClientEvent:Connect(function(kind, a, b)
+	if kind == "Land" and typeof(a) == "Vector3" then
+		local at, radius = a, b or 11
+		oneShot(SOUND_LAND, at, 3, 0.75)
+		shakeFrom(at, 1, 120)
+		local ring = newPart("Shockwave", Enum.PartType.Cylinder, Vector3.new(0.3, 1, 1), Color3.fromRGB(240, 220, 190), Enum.Material.Neon, 0.3)
+		ring.CFrame = CFrame.new(at + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		ring.Parent = fx
+		local started = os.clock()
+		local conn
+		conn = RunService.RenderStepped:Connect(function()
+			local k = (os.clock() - started) / 0.55
+			if k >= 1 or not ring.Parent then
+				conn:Disconnect()
+				ring:Destroy()
+				return
+			end
+			local d = radius * 2.4 * (1 - (1 - k) ^ 3)
+			ring.Size = Vector3.new(0.3, d, d)
+			ring.Transparency = 0.3 + 0.7 * k
+		end)
+		local att = Instance.new("Attachment")
+		att.WorldPosition = at + Vector3.new(0, 0.5, 0)
+		att.Parent = workspace.Terrain
+		local burst = dustEmitter(att, 0)
+		burst.Speed = NumberRange.new(8, 16)
+		burst.SpreadAngle = Vector2.new(85, 85)
+		burst.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 5) })
+		burst:Emit(45)
+		Debris:AddItem(att, 2)
+		for _ = 1, 16 do
+			spawnRock(at + Vector3.new(math.random(-40, 40) / 10, 0.2, math.random(-40, 40) / 10), 1.3)
+		end
+	end
+end)
+
+------------------------------------------------------------------------------------------------------------
+-- Main loops
+------------------------------------------------------------------------------------------------------------
+local nextScan = 0
+RunService.PreSimulation:Connect(function(dt)
+	if os.clock() >= nextScan then
+		nextScan = os.clock() + 0.25
+		for _, folder in workspace:GetChildren() do
+			if folder.Name == "ActiveEnemies" or folder.Name == "EnemyCorpses" then
+				for _, e in folder:GetChildren() do
+					if e:IsA("Model") and e:GetAttribute("Behavior") == "PatapimBoss" and bosses[e] == nil then
+						bosses[e] = false -- being set up
+						task.spawn(function()
+							local s = setup(e)
+							if s and e.Parent then
+								bosses[e] = s
+							else
+								bosses[e] = nil
+							end
+						end)
+					end
+				end
+			end
+		end
+	end
+	for model, s in bosses do
+		if s then
+			if not model.Parent or not model:IsDescendantOf(workspace) then
+				teardown(s)
+				bosses[model] = nil
+			else
+				local ok, err = pcall(animate, s, dt)
+				if not ok then
+					warn("PatapimBossClient:", err)
+				end
+			end
+		end
+	end
+	-- pebbles
+	local t = os.clock()
+	for i = #rocks, 1, -1 do
+		local r = rocks[i]
+		local age = t - r.t0
+		local p = r.from + r.vel * age + Vector3.new(0, -40 * age * age / 2, 0)
+		if age > 1.6 or (age > 0.1 and p.Y < r.from.Y) then
+			r.part:Destroy()
+			table.remove(rocks, i)
+		else
+			r.part.CFrame = CFrame.new(p) * CFrame.Angles(r.spin.X * age, r.spin.Y * age, 0)
+		end
+	end
+end)
+
+-- the camera shake goes on top of the normal camera
+RunService:BindToRenderStep("PatapimGroundShake", Enum.RenderPriority.Camera.Value + 1, function()
+	local cam = workspace.CurrentCamera
+	if cam and shakeNow > 0.001 then
+		local t = os.clock()
+		local a = shakeNow
+		cam.CFrame = cam.CFrame
+			* CFrame.new(math.noise(t * 22, 7) * 0.35 * a, math.noise(t * 22, 8) * 0.35 * a, 0)
+			* CFrame.Angles(math.noise(t * 25, 9) * 0.02 * a, math.noise(t * 25, 10) * 0.02 * a, 0)
+	end
+	shakeNow = math.max(0, shakeNow * 0.86 - 0.004) -- a single thump fades out in about half a second
+end)
