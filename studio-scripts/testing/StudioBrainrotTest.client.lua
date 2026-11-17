@@ -42,17 +42,21 @@ local tapKillButton = button("Tap Kill: OFF", 267, Color3.fromRGB(65, 65, 70))
 local respawn = button("Respawn", 305, Color3.fromRGB(73, 104, 43))
 local stop = button("End Test", 343, Color3.fromRGB(65, 65, 70))
 
--- Folder-style list that drops down to the left of the button.
+-- Claude (Nov 2026, user request: "a thousand new brainrots, make it so I can scroll through it"): the list
+-- used to grow straight down off the screen. It is now a panel that always fits the screen, with a search
+-- box on top (type part of a name) and a scrolling list underneath (mouse wheel, drag or swipe).
 local menu = Instance.new("Frame")
 menu.Name = "BrainrotMenu"
 menu.AnchorPoint = Vector2.new(1, 0)
 menu.Position = UDim2.new(1, -175, 0, 115)
-menu.Size = UDim2.fromOffset(190, 0)
-menu.AutomaticSize = Enum.AutomaticSize.Y
+menu.Size = UDim2.new(0, 240, 1, -135)
 menu.BackgroundColor3 = Color3.fromRGB(30, 26, 38)
 menu.BackgroundTransparency = 0.1
 menu.Visible = false
 menu.Parent = gui
+local sizeLimit = Instance.new("UISizeConstraint")
+sizeLimit.MaxSize = Vector2.new(240, 560)
+sizeLimit.Parent = menu
 local menuCorner = Instance.new("UICorner")
 menuCorner.CornerRadius = UDim.new(0, 8)
 menuCorner.Parent = menu
@@ -62,13 +66,76 @@ padding.PaddingBottom = UDim.new(0, 6)
 padding.PaddingLeft = UDim.new(0, 6)
 padding.PaddingRight = UDim.new(0, 6)
 padding.Parent = menu
+
+local search = Instance.new("TextBox")
+search.Name = "Search"
+search.Size = UDim2.new(1, 0, 0, 30)
+search.PlaceholderText = "Search brainrots..."
+search.Text = ""
+search.ClearTextOnFocus = false
+style(search, Color3.fromRGB(52, 46, 66))
+search.TextXAlignment = Enum.TextXAlignment.Left
+local searchPad = Instance.new("UIPadding")
+searchPad.PaddingLeft = UDim.new(0, 8)
+searchPad.Parent = search
+search.Parent = menu
+
+local countLabel = Instance.new("TextLabel")
+countLabel.Name = "Count"
+countLabel.BackgroundTransparency = 1
+countLabel.Position = UDim2.fromOffset(2, 33)
+countLabel.Size = UDim2.new(1, -4, 0, 16)
+countLabel.Font = Enum.Font.GothamBold
+countLabel.TextSize = 11
+countLabel.TextColor3 = Color3.fromRGB(190, 180, 210)
+countLabel.TextXAlignment = Enum.TextXAlignment.Left
+countLabel.Text = ""
+countLabel.Parent = menu
+
+local scroll = Instance.new("ScrollingFrame")
+scroll.Name = "List"
+scroll.Position = UDim2.fromOffset(0, 52)
+scroll.Size = UDim2.new(1, 0, 1, -52)
+scroll.BackgroundTransparency = 1
+scroll.BorderSizePixel = 0
+scroll.ScrollBarThickness = 6
+scroll.ScrollBarImageColor3 = Color3.fromRGB(160, 140, 200)
+scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+scroll.CanvasSize = UDim2.new()
+scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+scroll.Parent = menu
 local layout = Instance.new("UIListLayout")
 layout.Padding = UDim.new(0, 4)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
-layout.Parent = menu
+layout.Parent = scroll
+local listPad = Instance.new("UIPadding")
+listPad.PaddingRight = UDim.new(0, 10) -- room for the scroll bar
+listPad.Parent = scroll
+
+local function applySearch()
+	local query = string.lower(search.Text)
+	local shown, total = 0, 0
+	for _, b in scroll:GetChildren() do
+		if b:IsA("TextButton") then
+			total += 1
+			local match = query == ""
+				or string.find(string.lower(b:GetAttribute("Display") or ""), query, 1, true) ~= nil
+				or string.find(string.lower(b.Name), query, 1, true) ~= nil
+			b.Visible = match
+			if match then
+				shown += 1
+			end
+		end
+	end
+	countLabel.Text = if query == "" then total .. " brainrots" else shown .. " of " .. total .. " match"
+end
+search:GetPropertyChangedSignal("Text"):Connect(function()
+	applySearch()
+	scroll.CanvasPosition = Vector2.zero
+end)
 
 local function rebuildMenu()
-	for _, child in menu:GetChildren() do
+	for _, child in scroll:GetChildren() do
 		if child:IsA("TextButton") then
 			child:Destroy()
 		end
@@ -85,17 +152,21 @@ local function rebuildMenu()
 			b.Size = UDim2.new(1, 0, 0, 30)
 			b.Text = "📁 " .. display
 			b.TextXAlignment = Enum.TextXAlignment.Left
+			b.TextTruncate = Enum.TextTruncate.AtEnd
+			b:SetAttribute("Display", display)
 			style(b, Color3.fromRGB(70, 60, 90))
 			local pad = Instance.new("UIPadding")
 			pad.PaddingLeft = UDim.new(0, 8)
+			pad.PaddingRight = UDim.new(0, 6)
 			pad.Parent = b
 			b.Activated:Connect(function()
 				menu.Visible = false
 				remote:FireServer("Spawn", kind)
 			end)
-			b.Parent = menu
+			b.Parent = scroll
 		end
 	end
+	applySearch()
 end
 
 -- Claude: the wave picker drops down to the left of Skip to Wave: type a number or tap a quick pick.
