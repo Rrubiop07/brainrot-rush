@@ -60,6 +60,49 @@ local function structureAt(part)
  end
 end
 
+-- Claude: only real, still building pieces get holes: never brainrots (alive, dead or nested inside a
+-- sub-model), players, ragdoll bits or anything that moves, and never round / mesh shapes.
+local function isCreature(part)
+ local node = part.Parent
+ while node and node ~= workspace do
+  if node.Name == "ActiveEnemies" or node:FindFirstChildOfClass("Humanoid")
+   or node:GetAttribute("CharacterId") ~= nil or node:GetAttribute("CharacterName") ~= nil then
+   return true
+  end
+  node = node.Parent
+ end
+ return false
+end
+
+-- Claude: snap a hole flat onto the face it hit and size it so it never hangs off the edge
+local function holeOn(part, position, normal)
+ if part:IsA("Terrain") then return nil end -- bumpy ground / hills tilt the hole, so buildings only
+ if not part:IsA("BasePart") or not part.Anchored or part.Transparency >= 1 or isCreature(part) then return nil end
+ local size = part.Size
+ local maxDiameter
+ if part:IsA("Part") and part.Shape == Enum.PartType.Block then
+  local cf = part.CFrame
+  local n = cf:VectorToObjectSpace(normal)
+  local ax, ay, az = math.abs(n.X), math.abs(n.Y), math.abs(n.Z)
+  local localNormal, faceA, faceB
+  if ax >= ay and ax >= az then localNormal, faceA, faceB = Vector3.new(math.sign(n.X), 0, 0), size.Y, size.Z
+  elseif ay >= az then localNormal, faceA, faceB = Vector3.new(0, math.sign(n.Y), 0), size.X, size.Z
+  else localNormal, faceA, faceB = Vector3.new(0, 0, math.sign(n.Z)), size.X, size.Y end
+  -- Claude fix (user: holes past a corner were floating): nudge the hole in from the edges so all of it,
+  -- scorch ring included, stays on the face
+  maxDiameter = math.min(3.6, math.min(faceA, faceB) * 0.9)
+  local room = size * 0.5 - Vector3.one * (maxDiameter * 0.5)
+  local p = cf:PointToObjectSpace(position)
+  p = Vector3.new(math.clamp(p.X, -math.max(room.X, 0), math.max(room.X, 0)), math.clamp(p.Y, -math.max(room.Y, 0), math.max(room.Y, 0)), math.clamp(p.Z, -math.max(room.Z, 0), math.max(room.Z, 0)))
+  p = p * (Vector3.one - localNormal:Abs()) + localNormal * (size * 0.5)
+  position, normal = cf:PointToWorldSpace(p), cf:VectorToWorldSpace(localNormal)
+ else
+  return nil -- slopes, round pieces and meshes: no hole (it could not sit flat)
+ end
+ if maxDiameter < 0.6 then return nil end
+ return {position, normal, part.Color, maxDiameter}
+end
+
 -- Claude: where the beam comes out of the far side of a wall part
 local function exitPoint(part, entry, direction)
  if not part:IsA("BasePart") or part:IsA("Terrain") then return nil end
@@ -117,7 +160,8 @@ function Service.Attach(tool)
   local origin = muzzle.WorldPosition
   if (origin - head.Position).Magnitude > 8 or (aim - origin).Magnitude < .01 then return end
   lastShot = os.clock()
-  ammo -= 1
+  -- Claude (user request): unlimited ammo, no reloading; the magazine stays full
+  ammo = Config.MagazineSize
   tool:SetAttribute("Ammo", ammo)
   local direction = (aim - origin).Unit
   local excluded = {character}
@@ -163,12 +207,14 @@ function Service.Attach(tool)
     -- Claude: keep going through the wall, marking a hole where the beam goes in and where it comes out
     -- (visual only, drawn by ZapotronPresentation; the map is not changed)
     walls += 1
-    local model = part:FindFirstAncestorOfClass("Model")
-    local isCharacter = model ~= nil and model:FindFirstChildOfClass("Humanoid") ~= nil
-    if part.Parent and not isCharacter and (part:IsA("Terrain") or part.Transparency < 1) and #holes < 24 then
-     table.insert(holes, {result.Position, result.Normal, part.Color})
-     local out = exitPoint(part, result.Position, direction)
-     if out then table.insert(holes, {out.Position, out.Normal, part.Color}) end
+    if part.Parent and #holes < 24 then
+     local entryHole = holeOn(part, result.Position, result.Normal)
+     if entryHole then
+      table.insert(holes, entryHole)
+      local out = exitPoint(part, result.Position, direction)
+      local exitHole = out and holeOn(part, out.Position, out.Normal)
+      if exitHole then table.insert(holes, exitHole) end
+     end
     end
     if walls >= 40 then break end
     table.insert(excluded, part)
@@ -184,20 +230,19 @@ function Service.Attach(tool)
   sound.Parent = tool.Handle
   sound:Play()
   Debris:AddItem(sound, 5)
-  if ammo == 0 then reload(player) end
+  -- Claude: no reload (unlimited ammo)
  end
 
  table.insert(connections, remote.OnServerEvent:Connect(function(player, action, aim)
   if action == "BeginCharge" then
    if chargingAt or reloading or not valid(tool, player) or os.clock() - lastShot < 1 / Config.FireRate then return end
-   if ammo <= 0 then reload(player); return end
    chargeOwner = player
    chargingAt = workspace:GetServerTimeNow()
    tool:SetAttribute("ChargeStartedAt", chargingAt)
    tool:SetAttribute("Charging", true)
   elseif action == "Fire" then fire(player, aim)
   elseif action == "CancelCharge" and player == chargeOwner then cancel()
-  elseif action == "Reload" then reload(player) end
+  elseif action == "Reload" then return end -- Claude: unlimited ammo, nothing to reload
  end))
  local function reset()
   cancel()

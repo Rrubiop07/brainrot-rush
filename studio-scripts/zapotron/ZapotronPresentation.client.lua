@@ -14,8 +14,9 @@ local active = {}
 local BLUE = Color3.fromRGB(65, 190, 255)
 local GLOW = Color3.fromRGB(90, 210, 255)
 local IDLE_SPIN = 1.4 -- radians per second while held
-local CHARGE_SPIN = 16 -- extra radians per second at full charge
-local FIRE_KICK = 22
+local CHARGE_SPIN = 20 -- extra radians per second as it charges
+local FULL_SPIN = 22 -- Claude (user request): a big extra jump once it is fully charged
+local FIRE_KICK = 30
 
 -- Claude: claws are joined to the Handle with Welds tagged ZapClaw (see ZapotronService.PrepareClaws);
 -- spinning them is just turning each weld around the barrel axis.
@@ -125,7 +126,7 @@ RunService.RenderStepped:Connect(function(dt)
 			state.claws, state.pivot = findClaws(tool, handle)
 		end
 		local held = humanoid ~= nil and humanoid.Health > 0
-		local target = if charging then IDLE_SPIN + CHARGE_SPIN * ratio elseif held then IDLE_SPIN else 0
+		local target = if charging then IDLE_SPIN + CHARGE_SPIN * ratio + (if ratio >= 1 then FULL_SPIN else 0) elseif held then IDLE_SPIN else 0
 		state.speed += (target - state.speed) * math.min(1, dt * 4)
 		state.angle = (state.angle + state.speed * dt) % (math.pi * 2)
 		local turn = state.pivot * CFrame.Angles(0, 0, state.angle) * state.pivot:Inverse()
@@ -169,7 +170,7 @@ local function disc(name, diameter, colour, material, transparency)
 	p.Transparency = transparency
 	return p
 end
-local function makeHole(position, normal, ratio, wallColor)
+local function makeHole(position, normal, ratio, wallColor, maxDiameter)
 	if typeof(position) ~= "Vector3" or typeof(normal) ~= "Vector3" or normal.Magnitude < 0.5 then
 		return
 	end
@@ -177,10 +178,12 @@ local function makeHole(position, normal, ratio, wallColor)
 	local up = if math.abs(n.Y) > 0.9 then Vector3.xAxis else Vector3.yAxis
 	local side = n:Cross(up).Unit
 	local face = CFrame.fromMatrix(position, n, side) -- cylinder axis (X) along the wall's normal
-	local d = 1.5 + ratio * 1.5
+	-- Claude: sized to fit the face it is on (the server sends how big that face is)
+	local room = if type(maxDiameter) == "number" then maxDiameter else 4
+	local d = math.min(1.5 + ratio * 1.5, room * 0.6)
 	local group = Instance.new("Model")
 	group.Name = "Hole"
-	local scorch = disc("Scorch", d * 1.7, (typeof(wallColor) == "Color3" and wallColor or Color3.new(0.3, 0.3, 0.3)):Lerp(Color3.new(0.05, 0.04, 0.04), 0.8), Enum.Material.SmoothPlastic, 0.15)
+	local scorch = disc("Scorch", math.min(d * 1.7, room), (typeof(wallColor) == "Color3" and wallColor or Color3.new(0.3, 0.3, 0.3)):Lerp(Color3.new(0.05, 0.04, 0.04), 0.8), Enum.Material.SmoothPlastic, 0.15)
 	scorch.CFrame = face + n * 0.02
 	scorch.Parent = group
 	local glow = disc("Glow", d * 1.25, GLOW, Enum.Material.Neon, 0)
@@ -249,7 +252,7 @@ RS:WaitForChild("ZapotronEffects").OnClientEvent:Connect(function(tool, origin, 
 	if type(wallHoles) == "table" then
 		for _, h in wallHoles do
 			if type(h) == "table" then
-				makeHole(h[1], h[2], ratio, h[3])
+				makeHole(h[1], h[2], ratio, h[3], h[4])
 			end
 		end
 	end
