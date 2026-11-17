@@ -5,6 +5,8 @@
 -- The height is measured once per kind from the brainrot's own model (ReplicatedStorage.EnemyIcons),
 -- so tall ones like Frigo Camello, Lirili and Saturnita never have the bar sink into them. Bars always
 -- face the camera, stay hidden during spawn entrances, and disappear the moment a brainrot dies.
+-- (user follow-up) A bar only shows once that brainrot has been hit, the bars are a size smaller, and
+-- Roblox's own grey humanoid health bar / name tag is switched off.
 -- Purely visual and client side: the old server bars (EnemyHealth) are just switched off locally.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -105,14 +107,14 @@ local function build(enemy)
 		return
 	end
 	local boss = enemy:GetAttribute("IsBoss") == true
-	local width = if boss then 230 else 150
-	local barHeight = if boss then 24 else 18
-	local nameSize = if boss then 26 else 20
+	local width = if boss then 180 else 112
+	local barHeight = if boss then 18 else 13
+	local nameSize = if boss then 21 else 16
 
 	local board = Instance.new("BillboardGui")
 	board.Name = enemy.Name
 	board.Adornee = root
-	board.Size = UDim2.fromOffset(width + 12, nameSize + barHeight + 18)
+	board.Size = UDim2.fromOffset(width + 12, nameSize + barHeight + 14)
 	board.SizeOffset = Vector2.new(0, 0.5) -- grow upward from the anchor point, so the bar's bottom sits at the offset
 	board.StudsOffsetWorldSpace = Vector3.new(0, heightFor(enemy) + CLEARANCE, 0)
 	board.AlwaysOnTop = true
@@ -131,18 +133,18 @@ local function build(enemy)
 	name.TextColor3 = WHITE
 	name.Text = enemy:GetAttribute("CharacterName") or enemy.Name
 	name.Parent = board
-	stroke(name, if boss then 3 else 2.5)
+	stroke(name, if boss then 2.5 else 2)
 
 	local track = Instance.new("Frame")
 	track.Name = "Bar"
 	track.AnchorPoint = Vector2.new(0.5, 1)
-	track.Position = UDim2.new(0.5, 0, 1, -5)
+	track.Position = UDim2.new(0.5, 0, 1, -4)
 	track.Size = UDim2.fromOffset(width, barHeight)
 	track.BackgroundColor3 = Color3.fromRGB(58, 44, 70)
 	track.ClipsDescendants = false
 	track.Parent = board
 	round(track)
-	stroke(track, if boss then 4 else 3)
+	stroke(track, if boss then 3 else 2.5)
 
 	-- pale trail that slides down after a hit, so you can see how much the shot took
 	local trail = Instance.new("Frame")
@@ -177,8 +179,12 @@ local function build(enemy)
 		shown = 1, -- what the fill shows now (eases toward the real health)
 		trailShown = 1,
 		trailHold = 0,
+		hit = humanoid.Health < humanoid.MaxHealth, -- only show once it has taken damage
 	}
 	bars[enemy] = state
+	-- Roblox's built-in overhead health bar and name
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hideServerBar(enemy)
 	enemy.ChildAdded:Connect(function(c)
 		if c.Name == "EnemyHealth" then
@@ -235,8 +241,12 @@ RunService.RenderStepped:Connect(function(dt)
 		local f = if h.MaxHealth > 0 then math.clamp(h.Health / h.MaxHealth, 0, 1) else 0
 		-- hidden while the spawn entrance plays and the moment it dies
 		local alive = h.Health > 0 and enemy:GetAttribute("Ragdolled") ~= true and enemy:GetAttribute("LiriliState") ~= "Dead"
-		s.board.Enabled = alive and enemy:GetAttribute("Spawning") ~= true
-		if not alive then
+		if not s.hit and h.Health < h.MaxHealth then
+			s.hit = true
+			s.shown, s.trailShown = 1, 1 -- start full so the first hit is visible
+		end
+		s.board.Enabled = alive and s.hit and enemy:GetAttribute("Spawning") ~= true
+		if not alive or not s.hit then
 			continue
 		end
 		-- fill snaps quickly, trail waits a beat then slides down
