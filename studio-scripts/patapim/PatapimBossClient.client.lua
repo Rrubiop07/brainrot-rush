@@ -280,7 +280,7 @@ end
 -- reach out, leaves sprout, it shakes, then he tears himself out of the front and the tree sinks away.
 ------------------------------------------------------------------------------------------------------------
 local STRANDS = 8
-local TREE_BACK = 4.5 -- studs between the tree's middle and where he ends up standing
+local TREE_BACK = 9 -- studs between the tree's middle (where he starts, hidden inside) and where he ends up standing
 local STRAND_SEGS = 9
 local LEAVES = 26
 
@@ -301,15 +301,15 @@ local function makeTree(center, height, facing)
 	t.core.Parent = m
 	t.coreTop = newPart("Core", Enum.PartType.Cylinder, Vector3.new(1, 1, 1), ROOT:Lerp(BARK, 0.3), Enum.Material.Wood)
 	t.coreTop.Parent = m
-	-- the hole he rips in the front of the trunk to force his way out (user: "not shredding the entire
-	-- tree ... he just rips a hole"): a dark opening with torn bark round its edge
-	t.hole = newPart("Hole", Enum.PartType.Cylinder, Vector3.new(0.4, 1, 1), Color3.fromRGB(28, 20, 14), Enum.Material.SmoothPlastic, 1)
-	t.hole.Parent = m
-	t.lips = {}
-	for i = 1, 10 do
-		local lip = newPart("TornBark", Enum.PartType.Block, Vector3.new(0.5, 1.6, 0.9), BARK:Lerp(ROOT, 0.3), Enum.Material.Wood, 1)
-		lip.Parent = m
-		t.lips[i] = lip
+	-- the tear he rips down the front of the trunk to force himself through (user: "he rips a tear on the tree
+	-- and forces himself through"): a dark split, and two flaps of bark that peel open as he pushes out
+	t.tear = newPart("Tear", Enum.PartType.Block, Vector3.new(1, 1, 0.3), Color3.fromRGB(24, 17, 12), Enum.Material.SmoothPlastic, 1)
+	t.tear.Parent = m
+	t.flaps = {}
+	for i = 1, 2 do
+		local flap = newPart("BarkFlap", Enum.PartType.Block, Vector3.new(3.4, 1, 0.7), ROOT:Lerp(BARK, 0.5), Enum.Material.Wood, 1)
+		flap.Parent = m
+		t.flaps[i] = flap
 	end
 	for s = 1, STRANDS do
 		local segs = {}
@@ -350,8 +350,9 @@ end
 local function updateTree(t, T, reveal, total)
 	local c, H = t.center, t.height
 	local grow = smooth((T - 0.7) / 2.5) -- the trunk
-	local sink = smooth((T - (reveal + 1.0)) / (total - reveal - 1.0)) -- the tree sinking away at the end
-	local split = smooth((T - reveal) / 0.9) -- the front of the trunk tearing open
+	local sink = smooth((T - (reveal + 2.3)) / (total - reveal - 2.3)) -- the torn tree sinking away at the very end
+	local crack = smooth((T - (reveal - 0.45)) / 0.45) -- a crack runs down the front just before 0
+	local split = smooth((T - reveal) / 1.2) -- the tear opening as he forces through
 	local shiver = if T > 4.3 and T < reveal + 0.8 then (math.noise(T * 9, 1) * (if T > reveal - 0.5 then 1.4 else 0.5)) else 0
 	local down = Vector3.new(0, -H * 0.9 * sink, 0)
 	local front = Vector3.new(t.facing.X, 0, t.facing.Z)
@@ -373,7 +374,7 @@ local function updateTree(t, T, reveal, total)
 	local top = H * 0.78 * grow
 	-- the core: thick at the bottom, narrower above; it splits apart with the front roots
 	local coreH = math.max(0.1, top * 0.55)
-	local coreD = 5.4 * (0.4 + 0.6 * grow)
+	local coreD = 11 * (0.4 + 0.6 * grow) -- wide enough to hide him completely inside
 	t.core.Size = Vector3.new(coreH, coreD, coreD)
 	t.core.CFrame = CFrame.new(c + Vector3.new(0, coreH / 2, 0) + down) * CFrame.Angles(0, 0, math.rad(90))
 	t.core.Transparency = if grow < 0.02 then 1 else 0
@@ -381,20 +382,21 @@ local function updateTree(t, T, reveal, total)
 	t.coreTop.Size = Vector3.new(topH, coreD * 0.72, coreD * 0.72)
 	t.coreTop.CFrame = CFrame.new(c + Vector3.new(0, coreH + topH / 2 - 0.5, 0) + down) * CFrame.Angles(0, 0, math.rad(90))
 	t.coreTop.Transparency = if grow < 0.02 then 1 else 0
-	-- the hole: opens in the front of the trunk at his height as he forces through, torn bark round the rim
-	local holeY = math.min(top * 0.42, 10)
-	local holeD = 9.5 * split
-	local rim = c + front * (coreD / 2 + 0.15) + Vector3.new(0, holeY, 0) + down
+	-- the tear: a crack down the front of the trunk (ground to his shoulders) that splits open, its two bark
+	-- flaps hinged at the edges and peeling outwards as he squeezes through
+	local tearH = 15 * crack
+	local tearW = 0.25 + 7.5 * split
+	local rim = c + front * (coreD / 2 + 0.05) + Vector3.new(0, tearH / 2, 0) + down
 	local facing = CFrame.lookAt(rim, rim + front)
-	t.hole.Size = Vector3.new(0.4, math.max(0.1, holeD), math.max(0.1, holeD * 1.25))
-	t.hole.CFrame = facing * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(math.rad(90), 0, 0)
-	t.hole.Transparency = if split > 0.02 and sink < 1 then 0 else 1
-	for i, lip in t.lips do
-		local a = (i / #t.lips) * math.pi * 2
-		local edge = facing * CFrame.new(math.cos(a) * holeD * 0.5, math.sin(a) * holeD * 0.62, -0.3)
-		-- torn bark curls outwards, away from the hole
-		lip.CFrame = edge * CFrame.Angles(0, 0, a) * CFrame.Angles(math.rad(-55) * split, 0, 0) * CFrame.new(0, 0.6, 0.3)
-		lip.Transparency = if split > 0.05 and sink < 1 then 0 else 1
+	t.tear.Size = Vector3.new(math.max(0.1, tearW), math.max(0.1, tearH), 0.3)
+	t.tear.CFrame = facing
+	t.tear.Transparency = if crack > 0.02 and sink < 1 then 0 else 1
+	for i, flap in t.flaps do
+		local side = if i == 1 then -1 else 1
+		local swing = math.rad(80) * split + math.noise(T * 12, i) * 0.08 * split * (1 - split)
+		flap.Size = Vector3.new(3.4, math.max(0.1, tearH * 0.95), 0.7)
+		flap.CFrame = facing * CFrame.new(side * tearW / 2, 0, -0.1) * CFrame.Angles(0, side * swing, 0) * CFrame.new(side * 1.7, 0, 0)
+		flap.Transparency = if split > 0.01 and sink < 1 then 0 else 1
 	end
 	for s, strand in t.strands do
 		local a0 = strand.a0
@@ -405,7 +407,7 @@ local function updateTree(t, T, reveal, total)
 		for j = 0, STRAND_SEGS do
 			local u = j / STRAND_SEGS
 			local y = top * u
-			local r = (4.3 - 1.7 * u) * (1 + 0.12 * math.sin(u * 7 + s))
+			local r = (6.4 - 2.2 * u) * (1 + 0.1 * math.sin(u * 7 + s))
 			local a = a0 + twist * u + shiver * 0.06
 			local p = c + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
 			-- the roots in front bend aside round the hole he forces through (only round his body, the rest of
@@ -413,8 +415,8 @@ local function updateTree(t, T, reveal, total)
 			if split > 0 and frontness > 0.3 then
 				local right = Vector3.new(-front.Z, 0, front.X)
 				local side = right * (if dir0:Dot(right) >= 0 then 1 else -1)
-				local band = math.exp(-((u - 0.4) / 0.24) ^ 2)
-				p += (side * 3.4 + front * 1.4) * split * frontness * band
+				local band = math.clamp(1 - math.abs(u - 0.3) / 0.38, 0, 1)
+				p += (side * 3.2 + front * 0.9) * split * frontness * band
 			end
 			p += down
 			if prev then
@@ -449,8 +451,8 @@ local function updateTree(t, T, reveal, total)
 		local k = math.clamp((T - l.popAt) / 0.35, 0, 1)
 		local pop = if k < 1 then math.sin(k * math.pi * 0.5) * (1 + 0.25 * math.sin(k * math.pi)) else 1
 		local pos = crown + Vector3.new(math.cos(l.a) * 7 * l.out, 2 + l.up * 5, math.sin(l.a) * 7 * l.out)
-		if split > 0 then
-			-- shaken loose: falls and rolls a bit
+		if split > 0 and l.out > 0.95 then
+			-- a few leaves are shaken loose and fall (the rest stay on: the tree isn't shredded)
 			local fall = math.clamp(T - reveal - l.out * 0.4, 0, 3)
 			pos += Vector3.new(math.cos(l.a) * fall * 2, -fall * fall * 6, math.sin(l.a) * fall * 2)
 			pos = Vector3.new(pos.X, math.max(pos.Y, c.Y + l.size * 0.3), pos.Z)
@@ -459,12 +461,12 @@ local function updateTree(t, T, reveal, total)
 		l.part.CFrame = CFrame.new(pos + Vector3.new(shiver * 0.3, 0, 0))
 		l.part.Transparency = if pop < 0.02 then 1 else sink
 	end
-	-- the rip: a loud crack, dust and a few splinters from the hole
+	-- the rip: a loud crack, dust and a few splinters from the tear
 	if T >= reveal and not t.tore then
 		t.tore = true
 		oneShot(SOUND_TEAR, c + Vector3.new(0, 6, 0), 3, 1.1)
 		t.emitter:Emit(50)
-		local holeAt = c + front * 3 + Vector3.new(0, math.min(H * 0.78 * 0.42, 10), 0)
+		local holeAt = c + front * 6.5 + Vector3.new(0, 8, 0)
 		for _ = 1, 10 do
 			spawnRock(holeAt + Vector3.new(math.random(-20, 20) / 10, math.random(-25, 25) / 10, math.random(-20, 20) / 10), 1.3, true)
 		end
@@ -754,8 +756,8 @@ local function animate(s, dt)
 	local spawning = m:GetAttribute("Spawning") and m:GetAttribute("SpawnKind") == "Tree"
 	if spawning then
 		local at = m:GetAttribute("SpawnAt") or t
-		local total = m:GetAttribute("SpawnDuration") or 12
-		local reveal = total - 2.0
+		local total = m:GetAttribute("SpawnDuration") or 13
+		local reveal = COUNTDOWN -- he tears out at 0 on the countdown
 		local T = t - at
 		local ground = m:GetAttribute("SpawnGround")
 		if not s.tree and typeof(ground) == "Vector3" and T < total then
@@ -768,7 +770,7 @@ local function animate(s, dt)
 			-- the tree's growth is stretched over the countdown: a sapling at 10, fully grown and shaking at 0
 			local G = if T < reveal then T * TREE_SCRIPT / reveal else TREE_SCRIPT + (T - reveal)
 			updateTree(s.tree, G, TREE_SCRIPT, TREE_SCRIPT + (total - reveal))
-			if T < reveal + 1.0 then
+			if T < reveal + 2.0 then
 				shakeFrom(ground, if G > 4.3 then 0.55 else 0.12 + 0.18 * G / 4.3, 110)
 			end
 			if not s.ui and T < reveal + 1 then
@@ -782,20 +784,29 @@ local function animate(s, dt)
 				end
 			end
 			if T >= reveal then
-				-- forcing himself out: from inside the trunk to his spot in front, struggling as he goes
-				local u = math.clamp((T - reveal) / 1.1, 0, 1)
-				local e = 1 - (1 - u) ^ 2
+				-- forcing himself through the tear: he starts hidden inside the trunk; his hands come out first and
+				-- grab the edges, then he squeezes out in jerky shoves, twisting his shoulders through, leaning in
+				-- (user: "he takes one step out, then the other"): two heavy steps, left leg first, then the right;
+				-- each step he leans onto the planted leg and hauls himself forward half the way
+				local u = math.clamp((T - reveal - 0.2) / 1.9, 0, 1)
+				local k1 = math.clamp(u / 0.5, 0, 1)
+				local k2 = math.clamp((u - 0.5) / 0.5, 0, 1)
+				local e = 0.5 * smooth(k1) + 0.5 * smooth(k2)
 				local back = TREE_BACK * (1 - e)
-				local jerk = (1 - u) * 0.35
-				move = CFrame.new(math.noise(T * 11, 2) * jerk, 0, back) * CFrame.Angles(math.noise(T * 9, 3) * jerk * 0.3, 0, math.noise(T * 9, 4) * jerk * 0.25)
-				-- arms shove the edges of the hole apart as he squeezes through (straining), then a roar with
-				-- arms up and the head back
-				local roar = smooth((T - (reveal + 1.1)) / 0.4) * (1 - smooth((T - (total - 0.2)) / 0.3))
-				local shove = math.sin(math.clamp((T - reveal + 0.25) / 1.0, 0, 1) * math.pi) * 0.7
-				local strain = math.noise(T * 14, 5) * 0.12 * shove
-				shL = CFrame.Angles(-0.9 * shove, 0, -1.25 * shove - 1.3 * roar + strain)
-				shR = CFrame.Angles(-0.9 * shove, 0, 1.25 * shove + 1.3 * roar - strain)
-				waist = CFrame.Angles(0.25 * roar + -0.2 * (1 - e), 0, 0)
+				local squeeze = 1 - smooth((u - 0.75) / 0.25)
+				local liftL = math.sin(math.pi * k1)
+				local liftR = math.sin(math.pi * k2)
+				hipL = CFrame.Angles(0.6 * liftL, 0, 0)
+				hipR = CFrame.Angles(0.6 * liftR, 0, 0)
+				move = CFrame.new(math.noise(T * 11, 2) * 0.15 * squeeze, 0.5 * (liftL + liftR), back)
+					* CFrame.Angles(0, (liftL - liftR) * 0.18, (liftR - liftL) * 0.08 + math.noise(T * 9, 4) * 0.06 * squeeze)
+				local roar = smooth((T - (reveal + 2.2)) / 0.35) * (1 - smooth((T - (total - 0.25)) / 0.3))
+				-- arms reach forward through the tear and pull on its edges (straining), then up for the roar
+				local grip = squeeze * smooth((T - reveal) / 0.25)
+				local strain = math.noise(T * 14, 5) * 0.15 * grip
+				shL = CFrame.Angles(-1.35 * grip, 0, 0.35 * grip - 1.3 * roar + strain)
+				shR = CFrame.Angles(-1.35 * grip, 0, -0.35 * grip + 1.3 * roar - strain)
+				waist = CFrame.Angles(0.25 * roar - 0.3 * squeeze, 0, 0)
 				if roar > 0.05 and not s.roared then
 					s.roared = true
 					oneShot(SOUND_ROAR, s.body.Position, 3, 0.65)

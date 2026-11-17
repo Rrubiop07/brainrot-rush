@@ -40,7 +40,7 @@ function Presentation.Prepare(enemy)
 		or kind == "Bench" and 4.6
 		or kind == "Storm" and 13.7
 		or kind == "Cosmos" and 10.9
-		or kind == "Tree" and 12.0 -- Shared.Logic.TreeBoss.Config.SpawnDuration (Claude, Nov 17: a 10 s boss countdown while the tree grows, then 2 s to tear out and roar)
+		or kind == "Tree" and 13.0 -- Shared.Logic.TreeBoss.Config.SpawnDuration (Claude, Nov 17: a 10 s boss countdown while the tree grows, then 3 s to step out through the tear and roar)
 		or 1.65
 	-- Frigo becomes visible inside the tornado; Uvanito when he jumps out of the full-grown bush.
 	-- Claude: Crocodilo appears inside the pot's leaves at 1.35 s, dances on top, hops off at 3.3 s.
