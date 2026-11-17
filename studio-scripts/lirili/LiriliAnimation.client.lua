@@ -119,7 +119,11 @@ RunService.PreSimulation:Connect(function(dt)
 			-- Keep the clock beside the corpse, upright and just above the ground.
 			local groundY = model:GetAttribute("DeathGroundY") or r.root.Position.Y - 2.6
 			local point = Vector3.new(r.root.Position.X + 5, groundY + 1.15, r.root.Position.Z)
-			j.Clock.Transform = r.root.CFrame:ToObjectSpace(CFrame.new(point))
+			-- Claude: LiriliDeath removes the Clock joint (the clock falls loose), so only pose it if it's still there
+			local clockJoint = j:FindFirstChild("Clock")
+			if clockJoint then
+				clockJoint.Transform = r.root.CFrame:ToObjectSpace(CFrame.new(point))
+			end
 			continue
 		end
 		local lock = model:GetAttribute("LockAt") or 0
