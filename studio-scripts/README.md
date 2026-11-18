@@ -78,3 +78,5 @@ Studio-only edits that go with it (the repo copies of these files are old snapsh
 - Bottom row on desktop (Studio only, Claude Nov 18): health bar | gun slot | gadget bar in one row (slides left on
   narrow canvases), and the ammo is just the bullet icon + "30 | 30" above the health bar's left end with no panel
   (MatchHUD setMinimalAmmo; shows RELOADING... while reloading). Phones keep the boxed ammo panel and their layout.
+- Later the same day: desktop gun slot + gadget bar sit in the bottom-right corner (health bar centred unless it would
+  touch them), VOTE AUTO-SKIP is 150 x 40, and the XP bar + Coin pill sit up in the top bar (desktop y -48).
