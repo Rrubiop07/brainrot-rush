@@ -65,3 +65,6 @@ Studio-only edits that go with it (the repo copies of these files are old snapsh
 - `EnemyService.SpawnWave`: pace from `WaveConfig.SpawnInterval(wave)` and at most `WaveConfig.MaxAlive` alive.
 - `RoundManager`: air strikes come from `WaveConfig.AirRaidAt` / `AirRaidCount` (no random raids); EnemyService uses
   `WaveConfig.AirRaidKind` for the planes.
+- `StarterPlayerScripts.GearClient` (Studio only, not in this repo): the gadget bar (barricade / bomb / turret) hides
+  while the menu (MatchHUD's MenuShade) or a shop card (EconomyHUD's EconomyShade) is open, and a half-placed gadget
+  is cancelled (Claude, Nov 18).
