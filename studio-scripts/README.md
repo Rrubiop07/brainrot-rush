@@ -87,4 +87,4 @@ Studio-only edits that go with it (the repo copies of these files are old snapsh
   phones keep aim-then-confirm (Claude, Nov 18).
 - `studio-scripts/hud/CrosshairStyle.client.lua` -> `StarterPlayerScripts.CrosshairStyle`: redraws every gun's "+" crosshair
   as four thin outlined lines and a centre dot (red and a little wider on a hit). `ShiftLockClient` (Studio only):
-  shoulder offset 3, 0.6, 0 (was 1.75, 0.3, 0) so the character sits further left in shift lock (Claude, Nov 18).
+  shoulder offset 4, 0.6, 0 (was 1.75, 0.3, 0) so the character sits further left in shift lock (Claude, Nov 18).
