@@ -54,3 +54,14 @@ The `range/` snapshots are the shooting-range PvP and Shift Lock fix. See [range
 The `lobby-outskirts/` notes cover the lobby boundary, distant mountains and detached-object fixes. See [lobby-outskirts/README.md](lobby-outskirts/README.md).
 
 The `crocodilo/` snapshots are the Crocodilo brainrot (model, behaviour, animation, death, pot entrance, waves). See [crocodilo/README.md](crocodilo/README.md).
+
+## Wave plan (Claude, Nov 18 2026)
+`studio-scripts/uvanito/BrainrotWaveConfig.lua` -> `ServerScriptService.BrainrotWaveConfig` is Ronaldo's "pouring in"
+plan: every Brainrot type starts at its wave and gains 2 a wave (Frigo 4/8/12/16/20 then +2; Uvanito from 5; Crocodilo
+from 10; Udin from 15; Cappuccino from 20, max 6), Lirili boss at 20, the only air strike at 25 (6 Bombardiro
+Crocodilo), Patapim boss at 40 (Saturnita at 60 for later). The run ends after wave 40. The old plan is kept in
+`ServerStorage.BrainrotWaveConfig_BeforeChaos`.
+Studio-only edits that go with it (the repo copies of these files are old snapshots):
+- `EnemyService.SpawnWave`: pace from `WaveConfig.SpawnInterval(wave)` and at most `WaveConfig.MaxAlive` alive.
+- `RoundManager`: air strikes come from `WaveConfig.AirRaidAt` / `AirRaidCount` (no random raids); EnemyService uses
+  `WaveConfig.AirRaidKind` for the planes.
