@@ -68,3 +68,6 @@ Studio-only edits that go with it (the repo copies of these files are old snapsh
 - `StarterPlayerScripts.GearClient` (Studio only, not in this repo): the gadget bar (barricade / bomb / turret) hides
   while the menu (MatchHUD's MenuShade) or a shop card (EconomyHUD's EconomyShade) is open, and a half-placed gadget
   is cancelled (Claude, Nov 18).
+  The bar now watches the menu panel itself, so it hides the moment the menu opens (no lag behind the backdrop).
+- `StarterPlayerScripts.MatchHUD` (Studio only): the bottom-right gun slot and key 1 now toggle the gun (put it away /
+  take it out) instead of opening the WEAPONS page; switching guns is the menu's WEAPONS button (Claude, Nov 18).
