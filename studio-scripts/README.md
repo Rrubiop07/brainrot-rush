@@ -85,3 +85,6 @@ Studio-only edits that go with it (the repo copies of these files are old snapsh
 - `GearClient` (Studio only): on a keyboard, keys 2 / 3 / 4 place the gadget at once where you aim; the green marker
   flashes there and fades (red + reason, nothing placed, when the spot is not allowed). Clicking a gadget button and
   phones keep aim-then-confirm (Claude, Nov 18).
+- `studio-scripts/hud/CrosshairStyle.client.lua` -> `StarterPlayerScripts.CrosshairStyle`: redraws every gun's "+" crosshair
+  as four thin outlined lines and a centre dot (red and a little wider on a hit). `ShiftLockClient` (Studio only):
+  shoulder offset 3, 0.6, 0 (was 1.75, 0.3, 0) so the character sits further left in shift lock (Claude, Nov 18).
