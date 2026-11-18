@@ -27,11 +27,39 @@ local HEAD_Y = 3.9
 -- dome, -Z = the barrel). Top_ parts are welded to the turning Head, Base_ parts stay anchored. The parts-built
 -- turret below is only a fallback if the template is missing.
 local ServerStorage = game:GetService("ServerStorage")
-local function fromTemplate(m, up, part)
-	local template = ServerStorage:FindFirstChild("TurretL1Template")
+-- Claude (Nov 18): one Blender model per upgrade look. The turret's level (from its stats) picks the highest
+-- template at or below it: TurretL1Template for level 1, TurretL2Template from level 2 (TurretL3Template from level 3
+-- once it exists, and so on).
+local function levelOf(stats)
+	local ok, Classes = pcall(function()
+		return require(game:GetService("ReplicatedStorage").Shared.Config.Classes)
+	end)
+	local levels = ok and Classes.Items and Classes.Items.Turret and Classes.Items.Turret.Levels
+	if type(stats) ~= "table" or not levels then
+		return 1
+	end
+	for i, l in levels do
+		if l.Damage == stats.Damage and l.FireRate == stats.FireRate then
+			return i
+		end
+	end
+	return 1
+end
+local function templateFor(level)
+	for l = level, 1, -1 do
+		local t = ServerStorage:FindFirstChild("TurretL" .. l .. "Template")
+		if t then
+			return t
+		end
+	end
+	return nil
+end
+local function fromTemplate(m, up, part, stats)
+	local template = templateFor(levelOf(stats))
 	if not template then
 		return nil
 	end
+	m:SetAttribute("TurretLook", template.Name)
 	local head = part(m, "Head", Vector3.new(0.4, 0.4, 0.4), up(3.9), Color3.new(1, 1, 1))
 	head.Transparency = 1
 	local ground = up(0)
@@ -54,8 +82,8 @@ local function fromTemplate(m, up, part)
 	return head
 end
 
-function TurretModel.Build(m, up, part)
-	local fromBlender = fromTemplate(m, up, part)
+function TurretModel.Build(m, up, part, stats)
+	local fromBlender = fromTemplate(m, up, part, stats)
 	if fromBlender then
 		return fromBlender
 	end
