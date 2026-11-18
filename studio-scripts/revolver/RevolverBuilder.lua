@@ -52,7 +52,7 @@ local function build(model, handle)
 
 	-- grip: one straight black piece, raked back a little, with a rounded butt that follows the same line
 	-- (Claude, user: "the handle is crooked": the butt used to sit off the grip's line)
-	local grip = CFrame.new(0, 0.02, 0.24) * CFrame.Angles(math.rad(12), 0, 0)
+	local grip = CFrame.new(0, 0.02, 0.24) * CFrame.Angles(math.rad(-12), 0, 0) -- bottom leans back, like a real revolver
 	add("Grip", Vector3.new(0.36, 1.1, 0.48), grip, BLACK)
 	add("GripButt", Vector3.new(0.36, 0.48, 0.48), grip * CFrame.new(0, -0.55, 0), BLACK, CYL) -- side-to-side axis: a rounded bottom
 	add("GripScrew", Vector3.new(0.06, 0.13, 0.13), grip * CFrame.new(0.19, -0.1, 0), SCREW, CYL)
