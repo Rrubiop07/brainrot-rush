@@ -75,3 +75,6 @@ Studio-only edits that go with it (the repo copies of these files are old snapsh
   (EconomyHUD layout; on a narrow canvas where it would hit the skip button it sits under the XP bar), VOTE AUTO-SKIP
   attached under the wave bubble, and the health upgrade is a square heart button with its price under the WEAPONS
   button (MatchActions). Health upgrades still reset every match (EconomyService.resetMatchHealth).
+- Bottom row on desktop (Studio only, Claude Nov 18): health bar | gun slot | gadget bar in one row (slides left on
+  narrow canvases), and the ammo is just the bullet icon + "30 | 30" above the health bar's left end with no panel
+  (MatchHUD setMinimalAmmo; shows RELOADING... while reloading). Phones keep the boxed ammo panel and their layout.
