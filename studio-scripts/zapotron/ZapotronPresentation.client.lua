@@ -240,7 +240,8 @@ RS:WaitForChild("ZapotronEffects").OnClientEvent:Connect(function(tool, origin, 
 	if distance < 0.01 then
 		return
 	end
-	for _, layer in { { 0.08 + ratio * 0.12, Color3.new(1, 1, 1), 0 }, { 0.2 + ratio * 0.5, BLUE, 0.45 } } do
+	-- Claude (Nov 17, user: "make it a little bigger"): beam about 50% thicker (was 0.08+0.12r core, 0.2+0.5r glow)
+	for _, layer in { { 0.12 + ratio * 0.18, Color3.new(1, 1, 1), 0 }, { 0.3 + ratio * 0.75, BLUE, 0.45 } } do
 		local beam = effectPart("ZapotronBeam", Enum.PartType.Block, layer[2])
 		beam.Transparency = layer[3]
 		beam.Size = Vector3.new(layer[1], layer[1], distance)
