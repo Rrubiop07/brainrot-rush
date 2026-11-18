@@ -71,3 +71,7 @@ Studio-only edits that go with it (the repo copies of these files are old snapsh
   The bar now watches the menu panel itself, so it hides the moment the menu opens (no lag behind the backdrop).
 - `StarterPlayerScripts.MatchHUD` (Studio only): the bottom-right gun slot and key 1 now toggle the gun (put it away /
   take it out) instead of opening the WEAPONS page; switching guns is the menu's WEAPONS button (Claude, Nov 18).
+- HUD layout (Studio only, Claude Nov 18): XP bar in the top-right corner (MatchHUD relayout), Coin pill left of it
+  (EconomyHUD layout; on a narrow canvas where it would hit the skip button it sits under the XP bar), VOTE AUTO-SKIP
+  attached under the wave bubble, and the health upgrade is a square heart button with its price under the WEAPONS
+  button (MatchActions). Health upgrades still reset every match (EconomyService.resetMatchHealth).
