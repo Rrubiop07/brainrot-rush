@@ -3,6 +3,7 @@
 -- plaza (the open concrete square at the north end, with the little torii shrine) into a cherry blossom park.
 -- Studio location: ServerStorage.BlossomParkBuilder (ModuleScript). Run after CappuccinoTownBuilder.Build():
 --     require(game.ServerStorage.BlossomParkBuilder).Build()
+-- Also puts a tall fence along the park's open north edge (buildFence).
 -- Safe to run again: it removes its own BlossomPark model first. The shrine, torii, benches, lanterns and the
 -- spawn points are left exactly where they are; trees keep clear of them, the paths and the street ends.
 local Park = {}
@@ -185,6 +186,41 @@ local function sakura(parent, base, s, rng, petals)
 	return m
 end
 
+-- Claude (Nov 17 2026, user: "add a fence where the park is, there's no fence, and make sure players can't phase"):
+-- the park's north edge only had a knee-high stone wall. A tall dark-timber fence with slats now stands on it, and an
+-- invisible solid panel runs along it so nobody squeezes between the slats (the town's 60-stud barrier is behind it).
+local function buildFence(parent)
+	local m = folder(parent, "ParkFence")
+	local z = PLAZA.z0 + 0.65 -- on top of the town's NorthLowWall
+	local base = 1.4 -- top of the low wall
+	local h = 6
+	local timber, slat, cap = rgb(58, 40, 30), rgb(92, 64, 44), rgb(52, 56, 70)
+	local x0, x1 = PLAZA.x0 + 1, PLAZA.x1 - 1
+	local n = math.floor((x1 - x0) / 6)
+	for i = 0, n do
+		local x = x0 + (x1 - x0) * i / n
+		part(m, "FencePost", Vector3.new(0.9, h + 0.6, 0.9), CFrame.new(x, base + (h + 0.6) / 2, z), timber, Enum.Material.Wood)
+		deco(part(m, "PostCap", Vector3.new(1.3, 0.4, 1.3), CFrame.new(x, base + h + 0.8, z), cap, Enum.Material.Slate))
+	end
+	for _, y in { 0.6, h * 0.5, h - 0.3 } do
+		part(m, "FenceRail", Vector3.new(x1 - x0, 0.5, 0.5), CFrame.new((x0 + x1) / 2, base + y, z), timber, Enum.Material.Wood)
+	end
+	deco(part(m, "FenceCap", Vector3.new(x1 - x0 + 1, 0.35, 1.4), CFrame.new((x0 + x1) / 2, base + h + 0.05, z), cap, Enum.Material.Slate))
+	-- vertical slats, close together
+	local x = x0 + 0.5
+	while x < x1 - 0.4 do
+		deco(part(m, "Slat", Vector3.new(0.5, h - 0.6, 0.25), CFrame.new(x, base + (h - 0.6) / 2 + 0.3, z + 0.1), slat, Enum.Material.Wood))
+		x += 0.85
+	end
+	-- the invisible solid panel: ground to well above head height, so nobody slips through or jumps over
+	local panel = part(m, "FenceBlocker", Vector3.new(PLAZA.x1 - PLAZA.x0, 14, 1), CFrame.new((PLAZA.x0 + PLAZA.x1) / 2, 7, z), Color3.new())
+	panel.Transparency = 1
+	panel.CanQuery = false
+	panel.CanTouch = false
+	panel.CastShadow = false
+	return m
+end
+
 function Park.Build()
 	local town = workspace:FindFirstChild("CappuccinoMoonlitTown")
 	town = town and town:FindFirstChild("ClaudeTown")
@@ -207,6 +243,8 @@ function Park.Build()
 		plaza.Material = Enum.Material.Grass
 		plaza.Color = C.grass
 	end
+
+	buildFence(park)
 
 	-- 2) dirt paths
 	for _, ctrl in PATHS do

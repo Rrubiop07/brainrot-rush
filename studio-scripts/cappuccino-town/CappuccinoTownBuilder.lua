@@ -558,12 +558,64 @@ local function wall(parent, a, b, height, visible)
 	end
 end
 
+-- Claude (Nov 17 2026, user: "the gates are there but the fence is literally in front, make a hole in the fence and
+-- add gates"): the south wall used to run straight through the entrance gate. It now stops at the gate posts and a
+-- pair of big shut wooden doors fills the opening. The invisible barrier still spans the whole side, so nobody
+-- leaves the arena through the gate.
+local GATE_HALF = STREET_HALF + 3 -- the entrance gate posts (same as gx in buildWalls)
+function Builder.BuildSouthEntrance(m)
+	local x0, x1, z1 = BOUND.x0, BOUND.x1, BOUND.z1
+	wall(m, Vector3.new(x0, 0, z1), Vector3.new(CENTER_X - GATE_HALF, 0, z1), 9, true)
+	wall(m, Vector3.new(CENTER_X + GATE_HALF, 0, z1), Vector3.new(x1, 0, z1), 9, true)
+	-- invisible barrier across the opening (the doors are solid too, this is just a backstop)
+	local gap = part(m, "Barrier", Vector3.new(GATE_HALF * 2, 60, 1), CFrame.new(CENTER_X, 30, z1), C.stone)
+	gap.Transparency = 1
+	gap.CanQuery = false
+	gap.CastShadow = false
+	-- the doors: two leaves of vertical planks with iron bands, studs, ring handles and a heavy bar across
+	local doors = folder(m, "EntranceDoors")
+	local inner = GATE_HALF - 0.8 -- inside faces of the gate posts
+	local h = 11
+	part(doors, "Threshold", Vector3.new(inner * 2, 0.5, 2.6), CFrame.new(CENTER_X, 0.6, z1), C.stoneDark, Enum.Material.Slate)
+	local iron = rgb(44, 44, 48)
+	for _, sx in { -1, 1 } do
+		local leafW = inner - 0.15
+		local cx = CENTER_X + sx * (leafW / 2 + 0.15)
+		local n = 7
+		for i = 0, n - 1 do
+			local px = cx - leafW / 2 + leafW * (i + 0.5) / n
+			local shade = C.plank[(i + (sx > 0 and 2 or 0)) % #C.plank + 1]
+			part(doors, "DoorPlank", Vector3.new(leafW / n - 0.12, h, 0.8), CFrame.new(px, 0.85 + h / 2, z1), shade, Enum.Material.Wood)
+		end
+		-- a dark backing so the plank seams read as gaps, not holes
+		part(doors, "DoorBack", Vector3.new(leafW, h, 0.4), CFrame.new(cx, 0.85 + h / 2, z1 + 0.1), C.plankGap, Enum.Material.Wood)
+		for _, y in { 2.2, h - 1.4 } do
+			for _, face in { -1, 1 } do
+				deco(part(doors, "IronBand", Vector3.new(leafW - 0.4, 0.7, 0.15), CFrame.new(cx, 0.85 + y, z1 + face * 0.47), iron, Enum.Material.Metal))
+				for k = 0, 5 do
+					deco(part(doors, "Stud", Vector3.new(0.35, 0.35, 0.35), CFrame.new(cx - leafW / 2 + 0.8 + (leafW - 1.6) * k / 5, 0.85 + y, z1 + face * 0.6), rgb(120, 112, 96), Enum.Material.Metal, Enum.PartType.Ball))
+				end
+			end
+		end
+		-- ring handle on the town side, near the middle
+		local hx = CENTER_X + sx * 1.6
+		deco(part(doors, "HandlePlate", Vector3.new(0.9, 0.9, 0.15), CFrame.new(hx, 0.85 + h * 0.48, z1 - 0.47), iron, Enum.Material.Metal))
+		deco(part(doors, "HandleRing", Vector3.new(0.2, 1.4, 1.4), CFrame.new(hx, 0.85 + h * 0.48 - 0.7, z1 - 0.62) * CFrame.Angles(0, math.pi / 2, 0), rgb(150, 120, 60), Enum.Material.Metal, Enum.PartType.Cylinder))
+	end
+	-- the bar across both doors, in brackets
+	part(doors, "DoorBar", Vector3.new(inner * 1.3, 0.8, 0.7), CFrame.new(CENTER_X, 0.85 + h * 0.58, z1 - 0.85), C.timber, Enum.Material.Wood)
+	for _, bx in { -inner * 0.55, -1.2, 1.2, inner * 0.55 } do
+		deco(part(doors, "BarBracket", Vector3.new(0.4, 1.2, 1), CFrame.new(CENTER_X + bx, 0.85 + h * 0.58, z1 - 0.75), iron, Enum.Material.Metal))
+	end
+	return doors
+end
+
 local function buildWalls(parent)
 	local m = folder(parent, "Walls")
 	local x0, x1, z0, z1 = BOUND.x0, BOUND.x1, BOUND.z0, BOUND.z1
 	wall(m, Vector3.new(x0, 0, z0), Vector3.new(x0, 0, z1), 9, true)
 	wall(m, Vector3.new(x1, 0, z0), Vector3.new(x1, 0, z1), 9, true)
-	wall(m, Vector3.new(x0, 0, z1), Vector3.new(x1, 0, z1), 9, true)
+	Builder.BuildSouthEntrance(m) -- Claude: south wall with a hole and gate doors under the entrance gate
 	-- the north side stays open to the moon: a low stone wall and the white railing are all you see
 	wall(m, Vector3.new(x0, 0, z0), Vector3.new(x1, 0, z0), 0, false)
 	part(m, "NorthLowWall", Vector3.new(x1 - x0, 1.4, 1.6), CFrame.new(CENTER_X, 0.7, z0 + 0.6), C.stoneDark, Enum.Material.Slate)
@@ -1312,8 +1364,8 @@ local function buildSurroundings(parent, peaks)
 	-- fences along the outer side of the side paths, with the odd broken rail
 	fenceRun(m, Vector3.new(w - 6, 0, so), Vector3.new(w - 6, 0, n), rng, true)
 	fenceRun(m, Vector3.new(e + 6, 0, so), Vector3.new(e + 6, 0, n), rng, true)
-	-- the back gate out of the town: shut and padlocked, set against the south wall
-	closedGate(m, Vector3.new(CENTER_X, 0, BOUND.z1 + 2.2), Vector3.new(0, 0, 1), 9)
+	-- Claude: the small padlocked gate that used to stand behind the south wall is gone; the wall now has real
+	-- gate doors under the entrance gate (Builder.BuildSouthEntrance).
 	-- a shut gate across the path going out to the south mountains
 	closedGate(m, Vector3.new(CENTER_X + 4, 0, so + 34), Vector3.new(0, 0, 1), 9)
 	-- cherry trees along the paths
