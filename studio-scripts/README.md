@@ -82,3 +82,6 @@ Studio-only edits that go with it (the repo copies of these files are old snapsh
   touch them), VOTE AUTO-SKIP is 150 x 40, and the XP bar + Coin pill sit up in the top bar (desktop y -48).
 - Studio test menu (`StarterPlayerScripts.StudioBrainrotTest`, Studio only): a "Gameplay Test: ON/OFF" toggle above
   Test Brainrots hides the whole test menu and the DATA button and turns Tap Kill and Immunity off (Claude, Nov 18).
+- `GearClient` (Studio only): on a keyboard, keys 2 / 3 / 4 place the gadget at once where you aim; the green marker
+  flashes there and fades (red + reason, nothing placed, when the spot is not allowed). Clicking a gadget button and
+  phones keep aim-then-confirm (Claude, Nov 18).
