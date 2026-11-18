@@ -12,3 +12,6 @@
   (exports the window's active scene; run it in a separate call after building, so the scene switch has applied).
   Roblox asset: Model 89485745595476 revision 2 -> `ServerStorage.TurretL2Template`. `TurretModel.Build` now takes the
   gadget's stats; their level picks the highest `TurretL<n>Template` at or below it (GearService passes `stats`).
+- Level 3 (levels 3+ until later looks exist): `blender/turret_l3.py` (scene "TurretL3"): level 2 plus a capped upper
+  rotator on the dome (future second turret mount), gold leg brackets and knee plates, wider feet. Roblox asset: Model
+  99776994011056 -> `ServerStorage.TurretL3Template`.
