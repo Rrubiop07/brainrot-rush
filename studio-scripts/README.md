@@ -80,3 +80,5 @@ Studio-only edits that go with it (the repo copies of these files are old snapsh
   (MatchHUD setMinimalAmmo; shows RELOADING... while reloading). Phones keep the boxed ammo panel and their layout.
 - Later the same day: desktop gun slot + gadget bar sit in the bottom-right corner (health bar centred unless it would
   touch them), VOTE AUTO-SKIP is 150 x 40, and the XP bar + Coin pill sit up in the top bar (desktop y -48).
+- Studio test menu (`StarterPlayerScripts.StudioBrainrotTest`, Studio only): a "Gameplay Test: ON/OFF" toggle above
+  Test Brainrots hides the whole test menu and the DATA button and turns Tap Kill and Immunity off (Claude, Nov 18).
