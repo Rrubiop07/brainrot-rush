@@ -62,6 +62,13 @@ local function fromTemplate(m, up, part, stats)
 	m:SetAttribute("TurretLook", template.Name)
 	local head = part(m, "Head", Vector3.new(0.4, 0.4, 0.4), up(3.9), Color3.new(1, 1, 1))
 	head.Transparency = 1
+	-- Claude (Nov 19, TURRET - LEVEL 4 sheet): the twin turret's upper head turns on its own pivot, "Head2", at the
+	-- height the template records (Head2Y); its pieces are named Top2_. GearService aims Head2 at its own target.
+	local head2
+	if template:GetAttribute("Head2Y") then
+		head2 = part(m, "Head2", Vector3.new(0.4, 0.4, 0.4), up(template:GetAttribute("Head2Y")), Color3.new(1, 1, 1))
+		head2.Transparency = 1
+	end
 	local ground = up(0)
 	for _, src in template:GetChildren() do
 		if src:IsA("BasePart") then
@@ -69,11 +76,12 @@ local function fromTemplate(m, up, part, stats)
 			p.CFrame = ground * src.CFrame
 			p.Anchored = true
 			p.Parent = m
-			if string.sub(src.Name, 1, 4) == "Top_" then
+			local pivot = if string.sub(src.Name, 1, 5) == "Top2_" and head2 then head2 elseif string.sub(src.Name, 1, 4) == "Top_" then head else nil
+			if pivot then
 				p.Anchored = false
 				p.Massless = true
 				local w = Instance.new("WeldConstraint")
-				w.Part0 = head
+				w.Part0 = pivot
 				w.Part1 = p
 				w.Parent = p
 			end
