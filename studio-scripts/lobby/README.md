@@ -34,8 +34,14 @@ folder with its old parent in the `OldParent` attribute. Lowered or moved origin
 | LobbyShop | decorative class gear behind the counter (Regular / Medic / Trapper), gun rack, crates, warm counter lamps |
 | LobbyRange | paved path to the range gate, ramp, SHOOTING RANGE sign, tool bench, spare targets |
 | LobbyProps | luggage trolley and trunks on the platform, signpost at spawn, edge props |
+| LobbyLevels | (follow-up) potted royal bushes where the BEST WAVE boards stood, two-sided TOP LEVELS board on the courtyard star, lit lanterns, floodlights aimed at the middle plus two front towers, lamp posts round the star, the gap beside the clock arch filled and the departure board hung on the arch gable |
 
 Edits made directly in the lobby (not by a module): the departure board sits on a gantry over the platform entrance and
 the map board on its own stand, both facing the courtyard; the BEST WAVE boards were turned to face the courtyard; the
 spawn gate planks were narrowed to slats; invisible `ClaudeLobbyFixes.GateBlockers` stop anyone leaving through the gate.
+Follow-up: the departure board now hangs on the clock arch (LobbyLevels); its gantry and the old BEST WAVE boards are in
+`ServerStorage.ClaudeBoardsRemoved`. Runtime scripts that go with it: `ServerScriptService.LobbyLevelBoard`
+(LobbyLevelBoard.server.lua: saves each player's level to the OrderedDataStore `LobbyTopLevels_v1` and fills the board,
+offline players included; the developer account is left off) and `StarterPlayerScripts.LobbyNightLights`
+(LobbyNightLights.client.lua: the new lights tagged NightOnly come on only when the sky is dark).
 Names scripts rely on (DepartureBoard / CourtyardMap SignFace, PracticeTargets, PracticeZone, ClockFace, LobbySpawn) are unchanged.
