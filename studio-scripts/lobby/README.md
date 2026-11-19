@@ -16,3 +16,26 @@ Added by Claude (Nov 2026).
 ## Verified (Studio solo playtest, Nov 10 2026)
 
 No overlap with existing HUD at phone-sized viewport; AFK keeps the player out of a starting match and turning it off joins the next one; dying returns to the lobby in about 3.5 s with no rejoin; Spectate with no match shows "NO MATCH"; no errors. Watching another player needs two players (Studio Test → Clients and Servers, 2 players).
+
+## Station lobby rebuild (Claude, Nov 19 2026)
+
+Builder modules for Ronaldo's lobby brief. Each lives in ServerStorage under the same name, is safe to run again,
+and puts its new parts in `Workspace.StationLobby.ClaudeLobbyFixes.<Section>`. Run any of them from the command bar,
+e.g. `require(game.ServerStorage.LobbyTrain).Build()`. A full copy of the lobby from before is in
+`ServerStorage.StationLobby_BeforeClaudeFixes`. Anything moved out of the way sits in a `ServerStorage.Claude*Removed`
+folder with its old parent in the `OldParent` attribute. Lowered or moved original parts keep `ClaudeOld*` attributes.
+
+| Module | What it builds |
+| --- | --- |
+| LobbyCanyon | canyon pass beyond the closed front gate: winding road, staggered cliffs, rim pines |
+| LobbyCourtyard | round paving that follows the fence (replaces the square slab), stone curb, lawn, planting beds, entrance thresholds, track ballast |
+| LobbyConcourse | ticket office (seen through the clock arch), timetable, benches, covered walkway to the platform, platform extension, retaining wall |
+| LobbyTrain | train moved onto rails under its wheels, couplers, carriage door and BOARD HERE spot, platform steps and edge stripe, track into tunnels at both ends |
+| LobbyShop | decorative class gear behind the counter (Regular / Medic / Trapper), gun rack, crates, warm counter lamps |
+| LobbyRange | paved path to the range gate, ramp, SHOOTING RANGE sign, tool bench, spare targets |
+| LobbyProps | luggage trolley and trunks on the platform, signpost at spawn, edge props |
+
+Edits made directly in the lobby (not by a module): the departure board sits on a gantry over the platform entrance and
+the map board on its own stand, both facing the courtyard; the BEST WAVE boards were turned to face the courtyard; the
+spawn gate planks were narrowed to slats; invisible `ClaudeLobbyFixes.GateBlockers` stop anyone leaving through the gate.
+Names scripts rely on (DepartureBoard / CourtyardMap SignFace, PracticeTargets, PracticeZone, ClockFace, LobbySpawn) are unchanged.
