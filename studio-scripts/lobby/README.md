@@ -35,6 +35,7 @@ folder with its old parent in the `OldParent` attribute. Lowered or moved origin
 | LobbyRange | paved path to the range gate, ramp, SHOOTING RANGE sign, tool bench, spare targets |
 | LobbyProps | luggage trolley and trunks on the platform, signpost at spawn, edge props |
 | LobbyLevels | (follow-up) potted royal bushes where the BEST WAVE boards stood, two-sided TOP LEVELS board on the courtyard star, lit lanterns, floodlights aimed at the middle plus two front towers, lamp posts round the star, the gap beside the clock arch filled and the departure board hung on the arch gable |
+| LobbyGate | (follow-up) the front gate: a stone gatehouse wall up under its roof (the roof used to float), a real arch with a stone underside, voussoirs and keystone, pillar caps, and the gate slats raised to follow the arch |
 
 Edits made directly in the lobby (not by a module): the departure board sits on a gantry over the platform entrance and
 the map board on its own stand, both facing the courtyard; the BEST WAVE boards were turned to face the courtyard; the
