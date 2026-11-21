@@ -32,7 +32,7 @@ function TicketFrame.new(parent: Instance, w: number, h: number): Frame
 		half.Size = UDim2.new(1, 0, 0.5, 0)
 		half.Position = UDim2.fromScale(0, (i - 1) * 0.5)
 		half.Rotation = if i == 2 then 180 else 0
-		half.ZIndex = 0
+		half.ZIndex = 1 -- drawn first among its siblings, so the card content sits on top of it
 		half.Parent = f
 	end
 	return f

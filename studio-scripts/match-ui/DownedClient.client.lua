@@ -27,6 +27,7 @@ local ClassGear = require(Shared.Logic.ClassGear)
 local UI = script.Parent:WaitForChild("Client"):WaitForChild("UI")
 local Theme = require(UI:WaitForChild("Theme"))
 local Ring = require(UI:WaitForChild("Ring"))
+local TicketFrame = require(UI:WaitForChild("TicketFrame"))
 local shop = Net.get("Shop")
 local status = RS:WaitForChild("MatchStatus")
 
@@ -178,6 +179,7 @@ gui.Name = "DownedScreens"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 25
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- the wipe shade stays behind the whole ticket
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local function corner(o, r)
@@ -248,23 +250,14 @@ end
 
 -- a ticket: teal frame, cream face, a thin teal line inside, notched sides, the train between two orange lines on top
 local function ticket(name, w, h)
-	local card = box(gui, name, 0, 0, w, h, C.Teal)
+	local card = box(gui, name, 0, 0, w, h, C.Teal, 1)
+	card.ZIndex = 5 -- above the wipe shade
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
 	card.Visible = false
-	corner(card, 26)
 	local sc = Instance.new("UIScale")
 	sc.Parent = card
-	local face = box(card, "Face", 9, 9, w - 18, h - 18, C.Cream)
-	corner(face, 20)
-	local line = box(face, "InnerLine", 7, 7, w - 32, h - 32, C.Cream, 1)
-	corner(line, 15)
-	stroke(line, C.TealLine, 2.5)
-	for _, side in { -1, 1 } do
-		local notch = box(card, "Notch", if side < 0 then -20 else w - 20, h * 0.42 - 20, 40, 40, C.Teal)
-		corner(notch, 20)
-		local hole = box(notch, "Hole", 8, 8, 24, 24, Color3.new(0, 0, 0), 0.6)
-		corner(hole, 12)
-	end
+	TicketFrame.new(card, w, h) -- Claude (ticket fix brief): see-through side notches, double border
+	local face = box(card, "Face", 9, 9, w - 18, h - 18, C.Cream, 1)
 	local fw = w - 18
 	image(face, "Train", IMG.train, fw / 2 - 52, 20, 104, 78)
 	box(face, "LineL", 52, 62, fw / 2 - 52 - 66, 6, C.Orange)
@@ -317,8 +310,8 @@ local DW, DH = 560, 500
 local downCard, downFace, downScale, dfw = ticket("YoureDown", DW, DH)
 local downTitle = label(downFace, "Title", 10, 96, dfw - 20, 80, 76, C.Navy)
 downTitle.Text = "YOU'RE DOWN"
-image(downFace, "TrackL", IMG.track, 34, 196, 150, 56)
-local trackR = image(downFace, "TrackR", IMG.track, dfw - 34 - 150, 196, 150, 56)
+image(downFace, "TrackL", IMG.track, 50, 196, 128, 56)
+local trackR = image(downFace, "TrackR", IMG.track, dfw - 50 - 128, 196, 128, 56)
 trackR.Rotation = 180
 local timerBox = box(downFace, "Timer", dfw / 2 - 84, 184, 168, 80, C.Cream)
 corner(timerBox, 20)
@@ -330,7 +323,7 @@ local reviveMeText = label(reviveMe, "Label", 0, 0, dfw - 60, 64, 38, C.White)
 lobbyButton(downFace, 392, dfw)
 
 -- TEAM WIPED (middle of the screen)
-local WW, WH = 620, 690
+local WW, WH = 620, 700
 local wipeShade = box(gui, "WipeShade", 0, 0, 0, 0, rgb(40, 10, 16), 1)
 wipeShade.Size = UDim2.fromScale(1, 1)
 wipeShade.Active = true
@@ -338,17 +331,21 @@ wipeShade.Visible = false
 local wipeCard, wipeFace, wipeScale, wfw = ticket("TeamWiped", WW, WH)
 local wipeTitle = label(wipeFace, "Title", 10, 96, wfw - 20, 86, 84, C.Navy)
 wipeTitle.Text = "TEAM WIPED"
-image(wipeFace, "Team", IMG.team, wfw / 2 - 230, 186, 460, 204)
+image(wipeFace, "Team", IMG.team, wfw / 2 - 220, 188, 440, 196)
 local reviveTeam = button(wipeFace, "ReviveTeam", 30, 400, wfw - 60, 66, C.Green, C.GreenDark, teamRevive)
 local reviveTeamText = label(reviveTeam, "Label", 0, 0, wfw - 60, 66, 40, C.White)
 local justMe = button(wipeFace, "JustMe", 30, 478, wfw - 60, 62, C.White, C.Navy, selfRevive)
 local justMeText = label(justMe, "Label", 0, 0, wfw - 60, 62, 38, C.Navy)
 lobbyButton(wipeFace, 552, wfw)
-local wipeCount = label(wipeFace, "Countdown", 10, 616, wfw - 20, 22, 20, C.Navy)
+local wipeCount = label(wipeFace, "Countdown", 10, 630, wfw - 20, 26, 22, C.Navy) -- its own row under the button
 
 local function fit(card, w, h, bottom)
 	local cam = workspace.CurrentCamera
 	local vp = if cam then cam.ViewportSize else Vector2.new(1366, 768)
+	local override = gui:GetAttribute("TestViewport") -- Studio QA: pretend to be a phone screen
+	if typeof(override) == "Vector2" then
+		vp = override
+	end
 	local inset = GuiService:GetGuiInset()
 	local maxShare = if bottom then 0.62 else 0.92
 	local s = math.clamp(math.min((vp.Y - inset.Y) * maxShare / h, (vp.X - 40) / w), 0.35, 1)

@@ -17,6 +17,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
+local TicketFrame = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("TicketFrame"))
+local TextService = game:GetService("TextService")
 
 type Unlock = { id: string, name: string, level: number }
 type Summary = {
@@ -54,7 +56,10 @@ local IMG = {
 	train = "rbxassetid://89021147879518",
 	hash = "rbxassetid://79992277991109",
 }
-local W, H = 620, 700
+local W, H = 620, 712
+-- Claude (ticket fix brief): the header is one centred row, left track / title / right track, with a gap each side;
+-- the title gets the width its text needs and the tracks take what is left (shorter on narrow screens, hidden if tiny)
+local HEADER_W, HEADER_GAP, TRACK_MAX, TRACK_MAX_NARROW, TRACK_MIN = 620 - 22 - 40, 18, 92, 56, 24
 
 local RunResults = {}
 
@@ -64,6 +69,9 @@ local dim: Frame
 local panel: Frame
 local scale: UIScale
 local title: TextLabel
+local trackL: ImageLabel
+local trackR: ImageLabel
+local narrowScreen = false
 local waveValue: TextLabel
 local killsValue: TextLabel
 local xpValue: TextLabel
@@ -196,39 +204,48 @@ local function build()
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.fromOffset(W, H)
-	panel.BackgroundColor3 = C.Teal
-	corner(panel, 30)
+	panel.BackgroundTransparency = 1
 	panel.Parent = gui
 	scale = Instance.new("UIScale")
 	scale.Parent = panel
-	local face = box(panel, "Face", 11, 11, W - 22, H - 22, C.Cream)
-	corner(face, 22)
-	local line = box(face, "InnerLine", 8, 8, W - 38, H - 38, C.Cream, 1)
-	corner(line, 16)
-	stroke(line, C.TealLine, 2.5)
-	for _, side in { -1, 1 } do
-		local notch = box(panel, "Notch", if side < 0 then -24 else W - 24, H / 2 - 24, 48, 48, C.Teal)
-		corner(notch, 24)
-		local hole = box(notch, "Hole", 9, 9, 30, 30, Color3.new(0, 0, 0), 0.55)
-		corner(hole, 15)
-	end
+	-- Claude (ticket fix brief): the shared ticket frame (TicketFrame): the scene shows through its side notches
+	TicketFrame.new(panel, W, H)
+	local face = box(panel, "Face", 11, 11, W - 22, H - 22, C.Cream, 1)
 
-	image(face, "HashLeft", IMG.hash, 24, 44, 92, 50)
-	image(face, "HashRight", IMG.hash, W - 22 - 24 - 92, 44, 92, 50)
-	title = label(face, "Title", 120, 24, W - 22 - 240, 96, 74, C.Navy)
+	local header = Instance.new("Frame")
+	header.Name = "Header"
+	header.BackgroundTransparency = 1
+	header.Position = UDim2.fromOffset(20, 24)
+	header.Size = UDim2.fromOffset(HEADER_W, 96)
+	header.Parent = face
+	local row = Instance.new("UIListLayout")
+	row.FillDirection = Enum.FillDirection.Horizontal
+	row.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	row.VerticalAlignment = Enum.VerticalAlignment.Center
+	row.SortOrder = Enum.SortOrder.LayoutOrder
+	row.Padding = UDim.new(0, HEADER_GAP)
+	row.Parent = header
+	trackL = image(header, "TrackLeft", IMG.hash, 0, 0, TRACK_MAX, 50)
+	trackL.ScaleType = Enum.ScaleType.Crop
+	trackL.LayoutOrder = 1
+	title = label(header, "Title", 0, 0, 340, 96, 74, C.Navy)
+	title.LayoutOrder = 2
 	title.Text = "RUN OVER"
+	trackR = image(header, "TrackRight", IMG.hash, 0, 0, TRACK_MAX, 50)
+	trackR.ScaleType = Enum.ScaleType.Crop
+	trackR.LayoutOrder = 3
 
 	waveValue = statBox(face, 34, "WAVE", IMG.flag)
 	killsValue = statBox(face, W - 22 - 34 - 262, "KILLS", IMG.crosshair)
 
 	dashes(face, 270)
-	local ribbon = box(face, "XPRibbon", 40, 286, W - 22 - 80, 132, C.Tan)
+	local ribbon = box(face, "XPRibbon", 52, 286, W - 22 - 104, 132, C.Tan) -- clear of the side notches
 	corner(ribbon, 22)
 	stroke(ribbon, C.TanEdge, 2.5)
 	image(ribbon, "Badge", IMG.star, 22, 10, 118, 112)
 	box(ribbon, "Divider", 156, 18, 2.5, 96, C.TanEdge)
-	label(ribbon, "Label", 170, 10, W - 22 - 80 - 190, 38, 34, C.Navy).Text = "XP GAINED"
-	xpValue = label(ribbon, "Value", 170, 46, W - 22 - 80 - 190, 78, 74, C.Orange)
+	label(ribbon, "Label", 170, 10, W - 22 - 104 - 190, 38, 34, C.Navy).Text = "XP GAINED"
+	xpValue = label(ribbon, "Value", 170, 46, W - 22 - 104 - 190, 78, 74, C.Orange)
 	stroke(xpValue, C.Navy, 5, Enum.ApplyStrokeMode.Contextual)
 	xpValue.Text = "+0 XP"
 
@@ -263,16 +280,51 @@ local function build()
 	backLabel = label(backButton, "Label", 140, 0, W - 22 - 80 - 170, 66, 44, C.Navy)
 	backLabel.Text = "BACK TO LOBBY"
 
-	caption = label(face, "Caption", 20, 630, W - 22 - 40, 26, 22, C.Navy)
+	-- its own row: 14 below the button, 20+ above the inner border line
+	caption = label(face, "Caption", 20, 642, W - 22 - 40, 26, 22, C.Navy)
+end
+
+local widths: { [string]: number } = {}
+local function textWidth(text: string): number
+	if widths[text] then
+		return widths[text]
+	end
+	local ok, size = pcall(function()
+		local p = Instance.new("GetTextBoundsParams")
+		p.Text = text
+		p.Font = Theme.Font
+		p.Size = 74
+		p.Width = 10000
+		return TextService:GetTextBoundsAsync(p)
+	end)
+	local w = if ok and size then (size :: Vector2).X else #text * 46
+	widths[text] = w
+	return w
+end
+
+local function layoutHeader()
+	local tw = math.ceil(textWidth(title.Text)) + 8
+	title.Size = UDim2.fromOffset(tw, 96)
+	local room = math.floor((HEADER_W - tw) / 2 - HEADER_GAP)
+	local tr = math.min(room, if narrowScreen then TRACK_MAX_NARROW else TRACK_MAX)
+	for _, t in { trackL, trackR } do
+		t.Visible = tr >= TRACK_MIN
+		t.Size = UDim2.fromOffset(math.max(tr, 0), 50)
+	end
 end
 
 -- Fit the ticket inside the viewport (phones get a smaller UIScale; desktop stays at 1).
 local function computeFit(): number
 	local camera = Workspace.CurrentCamera
 	local vp = if camera then camera.ViewportSize else Vector2.new(1366, 768)
+	local override = gui and gui:GetAttribute("TestViewport") -- Studio QA: pretend to be a phone screen
+	if typeof(override) == "Vector2" then
+		vp = override
+	end
 	local inset = GuiService:GetGuiInset()
 	local availableY = vp.Y - inset.Y - 24
 	local availableX = vp.X - 40
+	narrowScreen = vp.X < 760 or availableX < W * math.min(1, availableY / H)
 	return math.clamp(math.min(availableY / H, availableX / W), 0.4, 1)
 end
 
@@ -356,6 +408,7 @@ local function open(summary: Summary, progress: Progress)
 
 	gui.Enabled = true
 	fitScale = computeFit()
+	layoutHeader()
 
 	if UserInputService.MouseIconEnabled == false then
 		previousMouseIcon = false
@@ -444,6 +497,7 @@ function RunResults.Init()
 		if isOpen then
 			fitScale = computeFit()
 			scale.Scale = fitScale
+			task.spawn(layoutHeader)
 		end
 	end
 	local function watchCamera()

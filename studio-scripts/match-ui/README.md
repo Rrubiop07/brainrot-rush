@@ -37,3 +37,12 @@ flag 128301293425005, crosshair 78652615663431, star 91459948308002, hash 799922
 - **Classes:** the turret's `Duration` stat and its "Lasts (s)" label.
 - **Data:** `settings.graphicsMode = 1`.
 - **BrainrotWaveConfig:** `MaxWaves = 60` (the run used to stop after wave 40). See ../uvanito/.
+
+## Ticket shape (Nov 21, ticket fix brief)
+All three cards use `TicketFrame` (Client.UI.TicketFrame, image 119086517560897 drawn by art/make_ticket_frame.py):
+a transparent nine-sliced top half plus the same image turned 180 degrees for the bottom. The round side notches are
+cut out (the scene shows through), the corners have a small step, and a bold dark-teal line, a cream gap and a thin
+teal line follow the whole outline. RUN OVER's header is one centred row (track, title, track) sized from the title's
+text width with an 18 gap each side; tracks shorten on narrow screens (56) and hide below 24. The return countdown and
+the team-wipe countdown each have their own row under the last button. Studio QA: set the attribute `TestViewport`
+(Vector2) on the RunResults or DownedScreens ScreenGui to lay the cards out as if on that screen size.
