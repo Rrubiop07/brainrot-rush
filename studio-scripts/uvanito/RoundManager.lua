@@ -246,6 +246,7 @@ while true do
 
 		status.Value = roundWon and "ALL WAVES CLEARED" or "GAME OVER"
 		status:SetAttribute("Phase", "Results")
+		EconomyService.endAllRuns() -- Claude (Nov 21): everyone's backpack goes into their bank
 		status:SetAttribute("SecondsRemaining", 0)
 		print("[Brainrot Rush]", status.Value)
 		for player, character in participants do

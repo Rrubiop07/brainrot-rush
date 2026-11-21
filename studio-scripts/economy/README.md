@@ -17,3 +17,13 @@
   `character:GetAttribute("Downed") ~= true`. EnemyAI already skipped downed players. Repo copies patched where they
   exist (uvanito/, lirili/, crocodilo/, udin/, saturnita/); Rimbombo, Roster, AirRaid, Cappuccino and PatapimBoss have
   no repo copy, the same one line was added in Studio.
+
+## Backpack and bank (Nov 21)
+- The **bank** is the saved `data.coins`; the **backpack** starts at 0 when a player's character enters a run and
+  counts what they earn in it. During the run the HUD's Coins (player attribute `Coins`) show the backpack and buying
+  in the match spends from it; in the lobby `Coins` is the bank. Attributes: `Coins`, `BankCoins`, `RunCoins`.
+- Every earned Coin also goes straight into the bank, so nothing is lost if a player leaves mid-run. At the results
+  (RoundManager) `EconomyService.endAllRuns()` empties every backpack: "+N COINS SAVED TO YOUR BANK".
+- Robux Coin packs and refunds (PurchaseService) go to the bank only (`addCoins(..., nil, true)`).
+- `EconomyService.lua` here is the full Studio copy. DataService.RefreshSummary now sets `BankCoins = data.coins` and
+  `Coins = RunCoins or data.coins` (2 lines); PurchaseService's two addCoins calls pass `toBank = true`.
