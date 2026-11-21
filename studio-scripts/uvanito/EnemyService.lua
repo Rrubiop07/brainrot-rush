@@ -61,6 +61,7 @@ local function getTarget(participants, position)
 			and character.Parent
 			and humanoid
 			and humanoid.Health > 0
+			and character:GetAttribute("Downed") ~= true -- Claude (Nov 21, Ronaldo): downed players are not targets
 			and root
 		then
 			local distance = (root.Position - position).Magnitude

@@ -226,6 +226,21 @@ while true do
 			status.Value = "WAVE " .. waveNumber .. " CLEARED"
 			status:SetAttribute("Phase", "WaveCleared")
 			print("[Brainrot Rush] Wave", waveNumber, "cleared")
+			-- Claude (Nov 21, Ronaldo: "150 coins rewards a wave"): everyone still in the run gets the wave reward
+			local waveClear = require(ReplicatedStorage.Shared.Config.Economy).WaveClear
+			local waveCoins = waveClear.coinsPerWave
+			for _, tier in waveClear.CoinTiers do -- more every 10 waves (Economy.WaveClear.CoinTiers)
+				if waveNumber >= tier[1] then
+					waveCoins = tier[2]
+				end
+			end
+			for player in pairs(participants) do
+				local ch = player.Character
+				if player.Parent == Players and ch and ch:GetAttribute("InMatch") == true then
+					EconomyService.addCoins(player, waveCoins)
+					EconomyService.notice(player, "WAVE " .. waveNumber .. " CLEARED  +" .. waveCoins .. " COINS", "good")
+				end
+			end
 			waveNumber += 1
 		end
 

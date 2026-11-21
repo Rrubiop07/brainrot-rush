@@ -31,6 +31,7 @@ local function eligible(player, char)
 		and char:IsDescendantOf(workspace)
 		and h
 		and h.Health > 0
+		and char:GetAttribute("Downed") ~= true -- Claude (Nov 21, Ronaldo): downed players are not targets
 		and char:FindFirstChild("HumanoidRootPart")
 end
 
