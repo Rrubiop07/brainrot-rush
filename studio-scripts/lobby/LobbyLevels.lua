@@ -359,6 +359,26 @@ local function lighting(root, lobby)
 			end
 		end
 	end
+	-- Claude (Nov 21, Ronaldo: "the tower lights aren't facing the lobby"): each housing was turned in place, which left
+	-- its lens poking out of the housing's side; seat every lens square on the front face of its own housing
+	for _, lens in heads do
+		if lens.Name == "FloodlightLens" then
+			local best, bd = nil, 2.5
+			local lo = lens:GetAttribute("ClaudeOldCFrame")
+			for _, h in heads do
+				if h.Name == "FloodlightHousing" then
+					local ho = h:GetAttribute("ClaudeOldCFrame")
+					local d = ((ho and ho.Position or h.Position) - (lo and lo.Position or lens.Position)).Magnitude
+					if d < bd then
+						best, bd = h, d
+					end
+				end
+			end
+			if best then
+				lens.CFrame = best.CFrame * CFrame.new(0, 0, -(best.Size.Z + lens.Size.Z) / 2 + 0.02)
+			end
+		end
+	end
 	for _, p in towerTops do
 		beamRig(rigs, p)
 		out.rigs += 1
