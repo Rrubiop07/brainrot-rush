@@ -13,7 +13,9 @@
 -- The run ends after wave 40 for now (more Brainrots are coming).
 -- Enemies pour in faster as the waves go (SpawnInterval), with at most MaxAlive alive at once so servers keep up;
 -- as players kill them, the rest keep coming.
-local Waves = { MaxWaves = 40 }
+-- Claude (Nov 21, Ronaldo: "why did the game stop at wave 40, it's supposed to continue to wave 60"): the run now goes on
+-- to wave 60 and ends with La Vaca Saturnita (it used to stop after wave 40 "for now").
+local Waves = { MaxWaves = 60 }
 
 -- { kind, first wave, count on its first wave, extra per wave, cap }
 local SCHEDULE = {
