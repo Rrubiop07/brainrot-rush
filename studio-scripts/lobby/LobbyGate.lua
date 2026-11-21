@@ -183,8 +183,12 @@ local function timber(parent)
 		part(m, "Tie beam", Vector3.new(HALF_W * 2 + 0.8, BEAM_TOP - WALL_TOP, 0.9), CFrame.new(CX, (WALL_TOP + BEAM_TOP) / 2, zb), WOOD, Enum.Material.Wood)
 		-- the corbels reach from the wall face out to the beam (the roof's gable end stands out past the wall)
 		local z0, z1 = faceZ(s, 0), gableZ(s, 0.7)
-		for _, x in { -11.6, -8.6, 8.6, 11.6 } do
-			part(m, "Corbel", Vector3.new(1.1, 0.9, math.abs(z1 - z0)), CFrame.new(CX + x, WALL_TOP - 0.45, (z0 + z1) / 2), WOOD_DARK, Enum.Material.Wood)
+		-- Claude (Nov 21, Ronaldo: "make these pieces a little bigger"): bigger corbels, each with a stepped lower block
+		for _, x in { -11.4, -8.2, 8.2, 11.4 } do
+			part(m, "Corbel", Vector3.new(1.7, 1.4, math.abs(z1 - z0)), CFrame.new(CX + x, WALL_TOP - 0.7, (z0 + z1) / 2), WOOD_DARK, Enum.Material.Wood)
+			local zl0 = faceZ(s, 0)
+			local zl1 = gableZ(s, 0.2)
+			part(m, "Corbel step", Vector3.new(1.3, 0.6, math.abs(zl1 - zl0)), CFrame.new(CX + x, WALL_TOP - 1.7, (zl0 + zl1) / 2), WOOD, Enum.Material.Wood)
 		end
 		-- vertical plank boards filling the triangle under the roof
 		local zp = gableZ(s, 0.15)
@@ -215,7 +219,7 @@ local function timber(parent)
 		for _, x in { -HALF_W - 0.3, HALF_W + 0.3 } do
 			part(m, "Bolt plate", Vector3.new(0.75, 0.55, 0.12), CFrame.new(CX + x, (WALL_TOP + BEAM_TOP) / 2, gableZ(s, 0.95)) * CFrame.Angles(0, 0, math.rad(45)), GOLD, Enum.Material.Metal)
 		end
-		part(m, "Bolt plate", Vector3.new(0.8, 0.8, 0.12), CFrame.new(CX, kpTop - 1.2, gableZ(s, 0.85)) * CFrame.Angles(0, 0, math.rad(45)), GOLD, Enum.Material.Metal)
+		part(m, "Bolt plate", Vector3.new(0.8, 0.8, 0.12), CFrame.new(CX, kpTop - 0.55, gableZ(s, 0.85)) * CFrame.Angles(0, 0, math.rad(45)), GOLD, Enum.Material.Metal)
 		for _, x in { -5.2, 5.2 } do
 			disc(m, "Bolt", 0.35, 0.12, Vector3.new(CX + x, (WALL_TOP + BEAM_TOP) / 2, gableZ(s, 0.95)), GOLD_DARK, Enum.Material.Metal)
 		end
@@ -250,28 +254,39 @@ local function medallion(parent)
 	local m = model(parent, "Platform 1 medallion")
 	local s = -1
 	local c = Vector3.new(CX, 29.8, gableZ(s, 1.0))
-	disc(m, "Medallion rim", 3.0, 0.3, c, GOLD, Enum.Material.Metal)
-	local face = disc(m, "Medallion face", 2.45, 0.34, c + Vector3.new(0, 0, -0.03), MEDAL)
+	-- Claude (Nov 21, Ronaldo's close-up): a thick brass rim with eight rivets, a dark iron face with a thin inner
+	-- ring, and a cream serif "1"
+	local BRASS = Color3.fromRGB(222, 150, 58)
+	disc(m, "Medallion rim", 3.9, 0.4, c, BRASS, Enum.Material.Metal)
+	disc(m, "Medallion rim edge", 4.05, 0.3, c + Vector3.new(0, 0, 0.06), Color3.fromRGB(176, 108, 40), Enum.Material.Metal)
+	disc(m, "Medallion inner ring", 2.95, 0.44, c + Vector3.new(0, 0, -0.01), Color3.fromRGB(38, 36, 36), Enum.Material.Metal)
+	local face = disc(m, "Medallion face", 2.75, 0.46, c + Vector3.new(0, 0, -0.02), Color3.fromRGB(96, 90, 84), Enum.Material.Metal)
+	for k = 0, 7 do
+		local a = k * math.pi / 4 + math.pi / 8
+		part(m, "Medallion rivet", Vector3.new(0.26, 0.26, 0.26), CFrame.new(c + Vector3.new(math.cos(a) * 1.68, math.sin(a) * 1.68, -0.21)), Color3.fromRGB(250, 196, 96), Enum.Material.Metal, Enum.PartType.Ball)
+	end
 	-- the number on a flat plate just in front (a SurfaceGui on a cylinder would wrap, so it goes on a thin square)
-	local plate = part(m, "Medallion number", Vector3.new(1.8, 1.8, 0.05), CFrame.new(c + Vector3.new(0, 0, -0.22)), MEDAL) -- its Front face looks into the courtyard (-Z)
+	local plate = part(m, "Medallion number", Vector3.new(2.6, 2.6, 0.05), CFrame.new(c + Vector3.new(0, 0.05, -0.27)), MEDAL) -- its Front face looks into the courtyard (-Z)
 	plate.Transparency = 1
 	local g = Instance.new("SurfaceGui")
 	g.Face = Enum.NormalId.Front
 	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	g.PixelsPerStud = 60
+	g.PixelsPerStud = 34 -- low enough that the scaled "1" fills the plate (scaled text tops out at 100 px)
 	g.LightInfluence = 0.4
 	g.Parent = plate
 	local t = Instance.new("TextLabel")
 	t.BackgroundTransparency = 1
 	t.Size = UDim2.fromScale(1, 1)
-	t.Font = Enum.Font.FredokaOne
+	t.FontFace = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Heavy)
 	t.Text = "1"
-	t.TextColor3 = CREAM
+	t.TextColor3 = Color3.fromRGB(246, 232, 204)
 	t.TextScaled = true
+	t.Size = UDim2.fromScale(1, 1)
+	t.Position = UDim2.fromScale(0, 0)
 	t.Parent = g
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(40, 24, 16)
-	stroke.Thickness = 2
+	stroke.Color = Color3.fromRGB(28, 22, 18)
+	stroke.Thickness = 2.5
 	stroke.Parent = t
 	local _ = face
 	return m
