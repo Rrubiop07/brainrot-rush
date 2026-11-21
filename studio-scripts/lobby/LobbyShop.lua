@@ -329,9 +329,7 @@ function Shop.Build()
 		local shelfH = 4.9
 		shelfUnit(zone, c.a, 4.6, 6.4, 2.4, shelfH, c.color)
 		local top = shelfH
-		-- the class name plate on the customer side of its counter section
-		local plate = part(zone, "Class plate", Vector3.new(4.2, 1, 0.12), frame(c.a, -2.36, 2.6), COL.plate)
-		label(plate, Enum.NormalId.Front, c.name, c.color)
+		-- (Claude, Nov 21: the class name plaques are LobbyShopFront's now, with the display counters)
 		-- back plinths with the big pieces, tall enough to show over the class icons on the counter
 		if c.name == "REGULAR" then
 			explosivesBox(zone, frame(c.a - 1.6, 4.6, top))

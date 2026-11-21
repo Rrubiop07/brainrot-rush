@@ -48,3 +48,17 @@ Follow-up: the departure board now hangs on the clock arch (LobbyLevels); its ga
 offline players included; the developer account is left off) and `StarterPlayerScripts.LobbyNightLights`
 (LobbyNightLights.client.lua: the new lights tagged NightOnly come on only when the sky is dark).
 Names scripts rely on (DepartureBoard / CourtyardMap SignFace, PracticeTargets, PracticeZone, ClockFace, LobbySpawn) are unchanged.
+
+## Shop front (Nov 21 2026, Ronaldo's REGULAR / MEDIC / TRAPPER counter picture)
+- `LobbyShopFront.lua` -> `ServerStorage.LobbyShopFront` (`require(game.ServerStorage.LobbyShopFront).Build()`), builds
+  `StationLobby.ClaudeLobbyFixes.ShopFront`: display plates with blue / green / gold trim, the class gear on each counter,
+  dark green name plaques, a short railing (Trapper end), a closed STAFF ONLY gate (Regular end), an invisible wall along
+  the counters from post to post up into the roof beam, and a "Classes & Upgrades" prompt per counter.
+- The gear is modelled in Blender: `blender/shop_displays.py` (scenes ShopBarricade, ShopMedkit, ShopTesla) ->
+  Roblox Models 112863777272731 / 112457013869459 / 124535695567538 -> `ServerStorage.ShopBarricadeTemplate`,
+  `ShopMedkitTemplate`, `ShopTeslaTemplate` (colours set by the first word of each piece's name). The Regular turret is
+  the game's own `TurretL1Template`, scaled.
+- `ShopCounterPrompts.client.lua` -> `StarterPlayerScripts.ShopCounterPrompts`: the prompts open the HUD's Classes page.
+- Carlos's blocky counter icons are in `ServerStorage.ClaudeShopIconsRemoved` (OldParent attribute). The CLASSES &
+  UPGRADES sign moved 1.15 studs down (it hung half inside the roof beam) and is 0.7 narrower to clear the lanterns
+  (old values in ClaudeOldCFrame / ClaudeOldSize). LobbyShop no longer makes the plain class plates.
