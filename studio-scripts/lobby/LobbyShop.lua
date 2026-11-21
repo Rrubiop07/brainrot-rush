@@ -295,11 +295,13 @@ local function pendant(parent, a)
 	local base = cf.Position
 	part(m, "Lamp cord", Vector3.new(0.12, 7.1, 0.12), CFrame.new(base.X, FLOOR + 16.6, base.Z), COL.black) -- up to the shop ceiling (y 27.6)
 	part(m, "Lamp shade", Vector3.new(1.8, 0.9, 1.8), CFrame.new(base.X, FLOOR + 12.6, base.Z), COL.plate, Enum.Material.Metal)
-	local bulb = part(m, "Lamp bulb", Vector3.new(0.8, 0.8, 0.8), CFrame.new(base.X, FLOOR + 12, base.Z), COL.lamp, Enum.Material.Neon, Enum.PartType.Ball)
+	-- Claude (Nov 21, Ronaldo: "too bright glowy"): plain glass by day; LobbyNightLights makes NightGlow parts Neon after dark
+	local bulb = part(m, "Lamp bulb", Vector3.new(0.8, 0.8, 0.8), CFrame.new(base.X, FLOOR + 12, base.Z), COL.lamp, Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+	bulb:SetAttribute("NightGlow", true)
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 196, 130)
-	light.Range = 16
-	light.Brightness = 1.6
+	light.Range = 14
+	light.Brightness = 0.9
 	light.Shadows = true
 	light.Parent = bulb
 	return m

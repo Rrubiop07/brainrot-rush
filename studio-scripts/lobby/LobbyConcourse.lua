@@ -113,12 +113,15 @@ local function lamp(parent, x, z, y0, h)
 	local m = model(parent, "LampPost")
 	part(m, "Lamp base", Vector3.new(1.6, 0.6, 1.6), CFrame.new(x, y0 + 0.3, z), COL.stone, Enum.Material.Concrete)
 	part(m, "Lamp post", Vector3.new(0.5, h, 0.5), CFrame.new(x, y0 + h / 2, z), COL.wood)
-	local head = part(m, "Lamp", Vector3.new(1.3, 1.5, 1.3), CFrame.new(x, y0 + h + 0.75, z), COL.lamp, Enum.Material.Neon)
+	-- Claude (Nov 21, Ronaldo: "too bright glowy"): plain glass by day; LobbyNightLights makes NightGlow parts Neon after dark
+	local head = part(m, "Lamp", Vector3.new(1.3, 1.5, 1.3), CFrame.new(x, y0 + h + 0.75, z), COL.lamp, Enum.Material.SmoothPlastic)
+	head:SetAttribute("NightGlow", true)
 	part(m, "Lamp cap", Vector3.new(1.8, 0.35, 1.8), CFrame.new(x, y0 + h + 1.65, z), COL.board)
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 214, 160)
-	light.Range = 18
-	light.Brightness = 1.4
+	light.Range = 16
+	light.Brightness = 0.8
+	light:SetAttribute("NightOnly", true)
 	light.Parent = head
 	return m
 end
@@ -194,9 +197,10 @@ local function ticketOffice(parent)
 	box(m, "Ticket rack", wx0 + 1, wx1 - 1, wy0 + 1, wy1 - 0.5, zb + 1, zb + 1.5, COL.beam, Enum.Material.Wood)
 	local inside = Instance.new("PointLight")
 	inside.Color = Color3.fromRGB(255, 205, 140)
-	inside.Range = 14
-	inside.Brightness = 2
-	inside.Parent = box(m, "Office lamp", -2601, -2599, top - 1.6, top - 1, zf - 4, zf - 2, COL.lamp, Enum.Material.Neon)
+	inside.Range = 12
+	inside.Brightness = 1
+	inside.Parent = box(m, "Office lamp", -2601, -2599, top - 1.6, top - 1, zf - 4, zf - 2, COL.lamp, Enum.Material.SmoothPlastic)
+	inside.Parent:SetAttribute("NightGlow", true)
 	box(m, "Office lamp cord", -2600.1, -2599.9, top - 1, top + 2.6, zf - 3.1, zf - 2.9, COL.wood)
 	-- "TICKETS" sign over the window
 	local sign = box(m, "Tickets sign", wx0 - 1, wx1 + 1, wy1 + 1, wy1 + 3.2, zf + 0.05, zf + 0.45, COL.board)

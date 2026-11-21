@@ -230,12 +230,14 @@ local function lightLanterns(lobby)
 				if d:GetAttribute("ClaudeOldMaterial") == nil then
 					d:SetAttribute("ClaudeOldMaterial", d.Material.Name)
 				end
-				d.Material = Enum.Material.Neon
+				-- Claude (Nov 21, Ronaldo: "too bright glowy"): plain glass by day; LobbyNightLights makes NightGlow parts Neon after dark
+				d.Material = Enum.Material.SmoothPlastic
+				d:SetAttribute("NightGlow", true)
 				d.Color = Color3.fromRGB(255, 206, 120)
 				local l = d:FindFirstChild("ClaudeLanternLight") or Instance.new("PointLight")
 				l.Name = "ClaudeLanternLight"
-				l.Brightness = 1.6
-				l.Range = 22
+				l.Brightness = 1.0
+				l.Range = 18
 				l.Color = COL.lamp
 				l.Shadows = false
 				l:SetAttribute("NightOnly", true)
@@ -268,7 +270,7 @@ local function beamRig(parent, from)
 	local l = Instance.new("SpotLight")
 	l.Face = Enum.NormalId.Front
 	l.Angle = 75
-	l.Brightness = 1.4
+	l.Brightness = 1.0
 	l.Range = 60
 	l.Color = Color3.fromRGB(255, 246, 228)
 	l.Shadows = true
@@ -328,7 +330,7 @@ local function lighting(root, lobby)
 		out.aimed += 1
 		local s = h:FindFirstChildOfClass("SpotLight")
 		if s then
-			s.Brightness = 2
+			s.Brightness = 1.2
 			s.Angle = 70
 			s.Range = 60
 			s.Color = Color3.fromRGB(255, 246, 228)
@@ -360,11 +362,12 @@ local function lighting(root, lobby)
 		local pole = part(lp, "Lamp pole", Vector3.new(0.5, 10, 0.5), CFrame.new(p + Vector3.new(0, 5.4, 0)), COL.steel, Enum.Material.Metal)
 		pole.CanCollide = true
 		part(lp, "Lamp cage", Vector3.new(1.6, 0.4, 1.6), CFrame.new(p + Vector3.new(0, 10.6, 0)), COL.steel, Enum.Material.Metal)
-		local glass = part(lp, "Lamp", Vector3.new(1.2, 1.8, 1.2), CFrame.new(p + Vector3.new(0, 11.7, 0)), Color3.fromRGB(255, 206, 120), Enum.Material.Neon)
+		local glass = part(lp, "Lamp", Vector3.new(1.2, 1.8, 1.2), CFrame.new(p + Vector3.new(0, 11.7, 0)), Color3.fromRGB(255, 206, 120), Enum.Material.SmoothPlastic)
+		glass:SetAttribute("NightGlow", true) -- Claude (Nov 21, Ronaldo: "too bright glowy"): plain glass by day; LobbyNightLights makes NightGlow parts Neon after dark
 		part(lp, "Lamp hood", Vector3.new(1.9, 0.5, 1.9), CFrame.new(p + Vector3.new(0, 12.85, 0)), COL.steel, Enum.Material.Metal)
 		local l = Instance.new("PointLight")
-		l.Brightness = 1.8
-		l.Range = 24
+		l.Brightness = 1.1
+		l.Range = 20
 		l.Color = COL.lamp
 		l:SetAttribute("NightOnly", true)
 		l.Parent = glass

@@ -91,7 +91,9 @@ local function lantern(parent, wallPoint, out, nightOnly)
 	part(l, "Bracket curl", Vector3.new(0.16, 0.7, 0.16), at(0, 1.85, 1.1), IRON, Enum.Material.Metal)
 	part(l, "Lantern cap", Vector3.new(1.35, 0.35, 1.35), at(0, 1.15, 1.1), IRON, Enum.Material.Metal)
 	part(l, "Lantern roof", Vector3.new(0.9, 0.35, 0.9), at(0, 1.45, 1.1), IRON, Enum.Material.Metal)
-	local glass = part(l, "Lantern glass", Vector3.new(0.95, 1.5, 0.95), at(0, 0.2, 1.1), GLASS, Enum.Material.Neon)
+	-- Claude (Nov 21, Ronaldo: "too bright glowy"): plain glass by day; LobbyNightLights makes NightGlow parts Neon after dark
+	local glass = part(l, "Lantern glass", Vector3.new(0.95, 1.5, 0.95), at(0, 0.2, 1.1), GLASS, Enum.Material.SmoothPlastic)
+	glass:SetAttribute("NightGlow", true)
 	for _, c in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
 		part(l, "Lantern frame", Vector3.new(0.14, 1.55, 0.14), at(c[1] * 0.5, 0.2, 1.1 + c[2] * 0.5), IRON, Enum.Material.Metal)
 	end
@@ -99,8 +101,8 @@ local function lantern(parent, wallPoint, out, nightOnly)
 	part(l, "Lantern drop", Vector3.new(0.5, 0.3, 0.5), at(0, -0.9, 1.1), IRON, Enum.Material.Metal)
 	local light = Instance.new("PointLight")
 	light.Color = GLASS
-	light.Brightness = 1.5
-	light.Range = 16
+	light.Brightness = nightOnly and 1.0 or 0.55 -- the tunnel's daytime lanterns: a soft warm fill, not a wash
+	light.Range = nightOnly and 14 or 11
 	if nightOnly then
 		light:SetAttribute("NightOnly", true)
 	end

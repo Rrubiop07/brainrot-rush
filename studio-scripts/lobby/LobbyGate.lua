@@ -308,7 +308,9 @@ local function lanterns(parent)
 			local z = faceZ(s, 1.1)
 			part(l, "Lantern cap", Vector3.new(1.35, 0.35, 1.35), CFrame.new(x, y + 1.15, z), IRON, Enum.Material.Metal)
 			part(l, "Lantern roof", Vector3.new(0.9, 0.35, 0.9), CFrame.new(x, y + 1.45, z), IRON, Enum.Material.Metal)
-			local glass = part(l, "Lantern glass", Vector3.new(0.95, 1.5, 0.95), CFrame.new(x, y + 0.2, z), GLASS, Enum.Material.Neon)
+			-- Claude (Nov 21, Ronaldo: "too bright glowy"): plain glass by day; LobbyNightLights makes NightGlow parts Neon after dark
+			local glass = part(l, "Lantern glass", Vector3.new(0.95, 1.5, 0.95), CFrame.new(x, y + 0.2, z), GLASS, Enum.Material.SmoothPlastic)
+			glass:SetAttribute("NightGlow", true)
 			for _, c in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
 				part(l, "Lantern frame", Vector3.new(0.14, 1.55, 0.14), CFrame.new(x + c[1] * 0.5, y + 0.2, z + c[2] * 0.5), IRON, Enum.Material.Metal)
 			end
@@ -316,8 +318,8 @@ local function lanterns(parent)
 			part(l, "Lantern drop", Vector3.new(0.5, 0.3, 0.5), CFrame.new(x, y - 0.9, z), IRON, Enum.Material.Metal)
 			local light = Instance.new("PointLight")
 			light.Color = GLASS
-			light.Brightness = 1.6
-			light.Range = 16
+			light.Brightness = 1.0
+			light.Range = 14
 			light:SetAttribute("NightOnly", true)
 			light.Parent = glass
 			local _ = wallZ
