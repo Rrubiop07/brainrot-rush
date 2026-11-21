@@ -15,7 +15,10 @@
 -- as players kill them, the rest keep coming.
 -- Claude (Nov 21, Ronaldo: "why did the game stop at wave 40, it's supposed to continue to wave 60"): the run now goes on
 -- to wave 60 and ends with La Vaca Saturnita (it used to stop after wave 40 "for now").
-local Waves = { MaxWaves = 60 }
+-- Claude (Nov 21, Ronaldo: "I'm gonna keep going with waves, that's not the end, it's basically how far can someone go"):
+-- no last wave any more. The run goes on until the team wipes; the results screen always says RUN OVER and shows the
+-- wave reached. (MaxWaves stays as a name because RoundManager and the Studio test panel read it.)
+local Waves = { MaxWaves = math.huge }
 
 -- { kind, first wave, count on its first wave, extra per wave, cap }
 local SCHEDULE = {

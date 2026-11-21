@@ -230,7 +230,7 @@ local function build()
 	trackL.LayoutOrder = 1
 	title = label(header, "Title", 0, 0, 340, 96, 74, C.Navy)
 	title.LayoutOrder = 2
-	title.Text = "RUN OVER"
+	title.Text = "SUMMARY"
 	trackR = image(header, "TrackRight", IMG.hash, 0, 0, TRACK_MAX, 50)
 	trackR.ScaleType = Enum.ScaleType.Crop
 	trackR.LayoutOrder = 3
@@ -386,7 +386,7 @@ local function open(summary: Summary, progress: Progress)
 	isOpen = true
 	setBack(true, "BACK TO LOBBY")
 
-	title.Text = if summary.won then "VICTORY!" else "RUN OVER"
+	title.Text = "SUMMARY" -- Claude (Nov 21, Ronaldo): waves are endless, so it is a summary of how far you got
 	levelText.Text = "LEVEL " .. tostring(progress.level)
 	local frac = if progress.xpRequired > 0 then math.clamp(progress.xp / progress.xpRequired, 0, 1) else 1
 	progressText.Text = if progress.xpRequired > 0 then `{progress.xp} / {progress.xpRequired} XP` else "MAX LEVEL"
