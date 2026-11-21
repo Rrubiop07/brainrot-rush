@@ -288,7 +288,18 @@ local function newTower(parent, towers, base)
 		end
 	end
 	local m = model(parent, "Front floodlight tower")
-	local offset = Vector3.new(base.X - -2708, base.Y - 6.7, base.Z - -72)
+	-- Claude (Nov 21): the source tower's centre is the middle of its legs (LobbyRangeExpand moved it north)
+	local ax, az, nl = 0, 0, 0
+	for _, c in src do
+		if c.Name == "SteelTowerLeg" then
+			local p = (c:GetAttribute("ClaudeOldCFrame") or c.CFrame).Position
+			ax += p.X
+			az += p.Z
+			nl += 1
+		end
+	end
+	local anchor = nl > 0 and Vector3.new(ax / nl, 6.7, az / nl) or Vector3.new(-2708, 6.7, -72)
+	local offset = Vector3.new(base.X - anchor.X, base.Y - anchor.Y, base.Z - anchor.Z)
 	for _, c in src do
 		local k = c:Clone()
 		k:SetAttribute("ClaudeOldCFrame", nil)

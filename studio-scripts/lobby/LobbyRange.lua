@@ -99,7 +99,7 @@ end
 
 local function toolBench(parent)
 	local m = model(parent, "Tool bench")
-	local x, z = -2706.2, -44.5 -- inside the west fence, behind lane 1's firing line (z -52)
+	local x, z = -2742.6, -32.5 -- Claude (Nov 21, range expansion): against the west rock wall, behind the firing line
 	part(m, "Bench top", Vector3.new(3, 0.4, 7), CFrame.new(x, DECK + 3.1, z), COL.top, Enum.Material.Wood).CanCollide = true
 	for _, dx in { -1.2, 1.2 } do
 		for _, dz in { -3.1, 3.1 } do
@@ -122,8 +122,8 @@ end
 local function spareTargets(parent)
 	-- three target boards leaning on the west fence, and one lying flat
 	local m = model(parent, "Spare targets")
-	for i, z in { -40.5, -38, -35.5 } do
-		local cf = CFrame.new(-2709.6, DECK + 1.9, z) * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(math.rad(-14), 0, 0)
+	for i, z in { -38.5, -41, -43.5 } do
+		local cf = CFrame.new(-2745.6, DECK + 1.9, z) * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(math.rad(-14), 0, 0)
 		part(m, "Target board", Vector3.new(2.6, 3.6, 0.25), cf, COL.top, Enum.Material.Wood)
 		for k, r in { 1.1, 0.75, 0.4 } do
 			local ring = part(m, "Target ring", Vector3.new(0.06, r * 2, r * 2), cf * CFrame.new(0, 0.3, -0.13 - k * 0.01) * CFrame.Angles(0, math.rad(90), 0), k % 2 == 1 and COL.red or COL.white)

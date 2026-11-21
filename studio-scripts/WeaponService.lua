@@ -170,10 +170,17 @@ local function isInPracticeCourtyard(character: Model?, padding: number?): boole
  local courtyard = lobby and lobby:FindFirstChild("13_WoodlandRange")
  local zone = courtyard and courtyard:FindFirstChild("PracticeZone")
  if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 or not zone or not zone:IsA("BasePart") then return false end
- local p = zone.CFrame:PointToObjectSpace(root.Position)
- local half = zone.Size / 2
  local edge = padding or 0
- return math.abs(p.X) <= half.X + edge and math.abs(p.Y) <= half.Y and math.abs(p.Z) <= half.Z + edge
+ -- Claude (Nov 21, range expansion): the range is L-shaped now, so it has more than one zone box; any part of the
+ -- range named PracticeZone... (PracticeZone, PracticeZone2) counts
+ for _, box in courtyard:GetChildren() do
+  if box:IsA("BasePart") and string.sub(box.Name, 1, 12) == "PracticeZone" then
+   local p = box.CFrame:PointToObjectSpace(root.Position)
+   local half = box.Size / 2
+   if math.abs(p.X) <= half.X + edge and math.abs(p.Y) <= half.Y and math.abs(p.Z) <= half.Z + edge then return true end
+  end
+ end
+ return false
 end
 
 local function refreshLoadout(player: Player)

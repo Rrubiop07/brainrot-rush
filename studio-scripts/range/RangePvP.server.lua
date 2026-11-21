@@ -27,9 +27,17 @@ local function inZone(character, zone)
 	if not root or not zone then
 		return false
 	end
-	local p = zone.CFrame:PointToObjectSpace(root.Position)
-	local half = zone.Size / 2
-	return math.abs(p.X) <= half.X and math.abs(p.Y) <= half.Y and math.abs(p.Z) <= half.Z
+	-- Claude (Nov 21, range expansion): every PracticeZone... box of the range counts (same as WeaponService)
+	for _, box in zone.Parent:GetChildren() do
+		if box:IsA("BasePart") and string.sub(box.Name, 1, 12) == "PracticeZone" then
+			local p = box.CFrame:PointToObjectSpace(root.Position)
+			local half = box.Size / 2
+			if math.abs(p.X) <= half.X and math.abs(p.Y) <= half.Y and math.abs(p.Z) <= half.Z then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 local function playerCharacter(model)
