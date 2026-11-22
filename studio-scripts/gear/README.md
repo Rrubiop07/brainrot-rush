@@ -22,3 +22,13 @@
   `Head2`; GearService's turret tick (edited in Studio) aims Head2 at the nearest Brainrot the lower head isn't shooting
   (the same one if it's alone) and fires it at the turret's own Damage / FireRate. Classes `Items.Turret.LevelNotes[4]`
   holds the upgrade text, which EconomyHUD shows on the upgrade row.
+
+## Bomb and turret (Claude, Nov 22 2026)
+- Bomb (Classes Items.Explosive): level 1 one-taps Camelo (84 hp), Crocodilo (126) and Uvanito (210, their health from
+  wave 9 on): Damage 240 / 290 / 350 / 420 / 500 by level, blast radius 16 / 17 / 18 / 19.5 / 21 (was 70-180, 10-15).
+  GearService's blast loses only 10% at its edge (was 40%), so it kills anywhere inside. A Brainrot it kills is thrown
+  away from the bomb and up (every ragdoll piece gets the push). Tested: one level-1 bomb killed an Uvanito at the
+  centre, a Camelo 8 studs out and a Crocodilo 14 studs out; their pieces flew 6-11 studs up and 19-28 studs away.
+- Turret: GearService adds an invisible solid `TurretBody` (4 x 5 x 4, CanQuery off so bullets pass) round the tripod
+  and dome, like the barricade's wall. Players stop against it; Brainrots still never target turrets (GadgetTargets).
+  Old GearService: ServerStorage.GearService_BeforeBigBomb.
