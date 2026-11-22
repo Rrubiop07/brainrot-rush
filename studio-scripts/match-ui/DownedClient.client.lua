@@ -393,7 +393,7 @@ RunService.RenderStepped:Connect(function()
 	local seen = {}
 	for _, p in Players:GetPlayers() do
 		local c = p.Character
-		if c and c:GetAttribute("Downed") == true then
+		if c and c:GetAttribute("Downed") == true and c:GetAttribute("Out") ~= true then -- (Nov 22: not spectators)
 			seen[c] = true
 			local mk = markers[c]
 			if not mk then
@@ -422,7 +422,7 @@ RunService.RenderStepped:Connect(function()
 
 	-- your own body
 	local me = player.Character
-	local downNow = me ~= nil and me:GetAttribute("Downed") == true
+	local downNow = me ~= nil and me:GetAttribute("Downed") == true and me:GetAttribute("Out") ~= true -- spectating: LobbyControls
 	setPose(if downNow then me:GetAttribute("DownMode") else nil)
 
 	-- YOU'RE DOWN: a second after you go down, while there's no team wipe

@@ -1,4 +1,7 @@
 -- Claude (Nov 19 2026, Ronaldo's lobby follow-up): fills the TOP LEVELS board on the courtyard star.
+-- Claude (Nov 22 2026, train station): it is the BEST WAVE ranking now: players by their highest wave CLEARED across
+-- matches (the saved stats.bestWave, the same value as the Best Wave leaderstat and the results screen). Match
+-- servers write it as waves are cleared; every lobby reads it. New store, so old level numbers don't mix in.
 -- Studio location: ServerScriptService.LobbyLevelBoard (Script). The board itself is built by
 -- ServerStorage.LobbyLevels (StationLobby.ClaudeLobbyFixes.Levels.LevelBoard).
 -- * every player's level is written to an OrderedDataStore ("LobbyTopLevels_v1") when they join, when they level
@@ -13,11 +16,11 @@
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
 
-local STORE_NAME = "LobbyTopLevels_v1"
+local STORE_NAME = "LobbyBestWave_v1"
 local ROWS = 10
 local REFRESH = 60
 local WRITE_GAP = 60
-local DEVELOPER_USER_ID = 72856054 -- same constant as PlayerProgression
+local DEVELOPER_USER_ID = -1 -- Claude (Nov 22): nobody is left off (the old exclusion was for the forced level 1000)
 
 local store
 do
@@ -33,7 +36,7 @@ local names = {} -- userId -> display name cache
 
 local function levelOf(player)
 	local stats = player:FindFirstChild("leaderstats")
-	local v = stats and stats:FindFirstChild("Level")
+	local v = stats and stats:FindFirstChild("Best Wave")
 	return v and v.Value or 0
 end
 
@@ -129,12 +132,16 @@ local function render()
 	local rows = {}
 	for i = 1, ROWS do
 		local e = list[i]
-		rows[i] = e and { name = nameOf(e.id), level = "Lv " .. e.level } or { name = "—", level = "" }
+		rows[i] = e and { name = nameOf(e.id), level = "Wave " .. e.level } or { name = "—", level = "" }
 	end
 	for _, root in boardGuis() do
 		local sub = root:FindFirstChild("Subtitle")
 		if sub then
-			sub.Text = saved and "highest-level players of all time" or "highest-level players in this server"
+			sub.Text = saved and "highest wave cleared, all players" or "highest wave cleared, this server"
+			local title = root:FindFirstChild("Title")
+			if title then
+				title.Text = "BEST WAVE"
+			end
 		end
 		local holder = root:FindFirstChild("Rows")
 		for i = 1, ROWS do
@@ -184,7 +191,7 @@ end
 local function watch(player)
 	local function hook()
 		local stats = player:FindFirstChild("leaderstats")
-		local v = stats and stats:FindFirstChild("Level")
+		local v = stats and stats:FindFirstChild("Best Wave")
 		if v then
 			v.Changed:Connect(function()
 				queue(player)
@@ -200,7 +207,7 @@ local function watch(player)
 		local conn
 		conn = player.ChildAdded:Connect(function(c)
 			if c.Name == "leaderstats" then
-				c:WaitForChild("Level", 10)
+				c:WaitForChild("Best Wave", 10)
 				if hook() then
 					conn:Disconnect()
 				end

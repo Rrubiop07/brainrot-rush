@@ -25,6 +25,9 @@ local EconomyService = require(script.Parent.EconomyService)
 local PurchaseService = require(script.Parent.PurchaseService)
 local ClassService = require(script.Parent.ClassService)
 
+local ServerRole = require(Shared.Logic.ServerRole) -- Claude (Nov 22): lobby or match server
+local TeleportService = game:GetService("TeleportService")
+
 local CFG = Economy.Downed
 local WIPE = Economy.TeamWipe
 local status = ReplicatedStorage:WaitForChild("MatchStatus")
@@ -44,6 +47,10 @@ type State = {
 	stash: Folder,
 }
 local downed: { [Player]: State } = {}
+-- Claude (Nov 22, train station): players whose 30 s revive timer ran out while a teammate was still standing.
+-- They spectate (body hidden where it fell, still marked Downed so enemies ignore it and it doesn't count as
+-- standing) and come back for the next wave (reviveAll).
+local out: { [Player]: any } = {}
 local wipe = { active = false, revived = false, endsAt = 0 }
 
 local function now(): number
@@ -61,7 +68,7 @@ end
 local function standing(player: Player): boolean
 	local c = player.Character
 	local h = c and c:FindFirstChildOfClass("Humanoid")
-	return c ~= nil and h ~= nil and h.Health > 0 and inMatch(c) and downed[player] == nil
+	return c ~= nil and h ~= nil and h.Health > 0 and inMatch(c) and downed[player] == nil and out[player] == nil
 end
 
 local function reviveSpeed(player: Player): number
@@ -253,6 +260,123 @@ local function eliminate(player: Player)
 	if player.Parent == Players then
 		player:LoadCharacter()
 	end
+end
+
+-- Claude (Nov 22): spectating after the revive timer ran out ---------------------------------------------------
+local function hideBody(c: Model, hide: boolean)
+	for _, d in c:GetDescendants() do
+		if d:IsA("BasePart") then
+			if hide then
+				if d:GetAttribute("OutTransparency") == nil then
+					d:SetAttribute("OutTransparency", d.Transparency)
+					d:SetAttribute("OutCollide", d.CanCollide)
+				end
+				d.Transparency = 1
+				d.CanCollide = false
+				d.CanQuery = false
+			elseif d:GetAttribute("OutTransparency") ~= nil then
+				d.Transparency = d:GetAttribute("OutTransparency")
+				d.CanCollide = d:GetAttribute("OutCollide")
+				d.CanQuery = true
+				d:SetAttribute("OutTransparency", nil)
+				d:SetAttribute("OutCollide", nil)
+			end
+		elseif d:IsA("Decal") then
+			if hide then
+				if d:GetAttribute("OutTransparency") == nil then
+					d:SetAttribute("OutTransparency", d.Transparency)
+				end
+				d.Transparency = 1
+			elseif d:GetAttribute("OutTransparency") ~= nil then
+				d.Transparency = d:GetAttribute("OutTransparency")
+				d:SetAttribute("OutTransparency", nil)
+			end
+		end
+	end
+end
+
+local function goOut(player: Player)
+	local s = downed[player]
+	if not s then
+		return
+	end
+	downed[player] = nil
+	s.prompt:Destroy()
+	local c, h, root = s.character, s.humanoid, s.root
+	if c:GetAttribute("DownMode") == "Ragdoll" then
+		unragdoll(c, h)
+	end
+	for _, attr in { "BleedEndsAt", "BleedPaused", "ReviveBy", "ReviveStart", "ReviveDuration", "DownMode" } do
+		c:SetAttribute(attr, nil)
+	end
+	h:UnequipTools()
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	for _, holder in { c, backpack } do
+		if holder then
+			for _, tool in holder:GetChildren() do
+				if tool:IsA("Tool") then
+					tool.Parent = s.stash
+				end
+			end
+		end
+	end
+	root.Anchored = true
+	hideBody(c, true)
+	c:SetAttribute("Out", true) -- Downed stays true
+	player:SetAttribute("Out", true)
+	out[player] = { character = c, humanoid = h, root = root, stash = s.stash }
+	EconomyService.notice(player, "OUT FOR THIS WAVE — SPECTATING. YOU'RE BACK NEXT WAVE", "info")
+end
+
+local function returnOut(player: Player, at: CFrame?)
+	local o = out[player]
+	if not o then
+		return
+	end
+	out[player] = nil
+	local c, h, root = o.character, o.humanoid, o.root
+	player:SetAttribute("Out", nil)
+	player:SetAttribute("Downed", nil)
+	if c.Parent then
+		hideBody(c, false)
+		c:SetAttribute("Out", nil)
+		c:SetAttribute("Downed", nil)
+		local shieldPart = c:FindFirstChild("DownedShield")
+		if shieldPart then
+			shieldPart:Destroy()
+		end
+		local regen = c:FindFirstChild("Health")
+		if regen and regen:IsA("Script") then
+			regen.Enabled = true
+		end
+		root.Anchored = false
+		if at then
+			root.CFrame = at
+		end
+		h.AutoRotate = true
+		h.WalkSpeed = 16
+		h.JumpPower = 50
+		h.Health = h.MaxHealth
+		for _, tool in o.stash:GetChildren() do
+			tool.Parent = player:FindFirstChildOfClass("Backpack") or player
+		end
+		task.defer(function()
+			local Loadout = require(ServerScriptService:WaitForChild("LoadoutService")) :: any
+			pcall(Loadout.Grant, player, true)
+		end)
+	end
+	o.stash:Destroy()
+end
+
+-- The revive timer ran out: spectate while a teammate is still standing (with nobody standing the match is over).
+local function timeOut(player: Player)
+	for _, other in Players:GetPlayers() do
+		if other ~= player and standing(other) then
+			goOut(player)
+			return
+		end
+	end
+	eliminate(player)
 end
 
 local function goDown(player: Player, c: Model, h: Humanoid)
@@ -532,12 +656,24 @@ function DownedService.reviveAll(participants: { [Player]: Model })
 			standUp(player, CFG.ReviveHealth, 0)
 		end
 	end
+	-- Claude (Nov 22): spectators come back for the next wave, at the arena's player spawns
+	local points = spawnPoints()
+	local i = 0
+	for player in participants do
+		if out[player] then
+			i += 1
+			returnOut(player, points[(i - 1) % math.max(1, #points) + 1])
+		end
+	end
 end
 
 -- Run over: nobody stays down.
 function DownedService.clearAll()
 	for player in downed do
 		standUp(player, 1, 0)
+	end
+	for player in out do
+		returnOut(player, nil)
 	end
 end
 
@@ -565,6 +701,11 @@ function DownedService.Start()
 			s.prompt:Destroy()
 			s.stash:Destroy()
 		end
+		local o = out[player]
+		if o then
+			out[player] = nil
+			o.stash:Destroy()
+		end
 		-- a reviver leaving breaks their revive
 		for _, other in downed do
 			if other.reviver == player then
@@ -587,7 +728,7 @@ function DownedService.Start()
 					EconomyService.notice(r, "YOU REVIVED " .. string.upper(player.DisplayName) .. "!", "good")
 				end
 			elseif not s.paused and t >= s.endsAt then
-				eliminate(player)
+				timeOut(player) -- Claude (Nov 22): spectate until the next wave
 			end
 		end
 	end)
@@ -619,11 +760,29 @@ function DownedService.Start()
 		return true
 	end)
 	-- Claude (Nov 21): BACK TO LOBBY NOW on the YOU'RE DOWN / TEAM WIPED cards: give up and go back to the lobby
+	-- Claude (Nov 22): also while spectating. A match server sends the player to a lobby with room; Studio (local
+	-- matches) respawns them in the lobby. LeftMatch keeps RoundManager from bringing them back.
 	EconomyService.handle("GiveUpDowned", function(player)
-		if not downed[player] then
+		if not downed[player] and not out[player] then
 			return { ok = false, reason = "notNow" }
 		end
-		eliminate(player)
+		player:SetAttribute("LeftMatch", true)
+		if ServerRole.isMatch() then
+			local ok = pcall(function()
+				TeleportService:TeleportAsync(game.PlaceId, { player })
+			end)
+			if ok then
+				return { ok = true }
+			end
+		end
+		if out[player] then
+			returnOut(player, nil)
+			if player.Parent == Players then
+				player:LoadCharacter()
+			end
+		else
+			eliminate(player)
+		end
 		return { ok = true }
 	end)
 	-- saved tokens (bought earlier, the moment had passed) are used for free
