@@ -27,3 +27,10 @@
 - Robux Coin packs and refunds (PurchaseService) go to the bank only (`addCoins(..., nil, true)`).
 - `EconomyService.lua` here is the full Studio copy. DataService.RefreshSummary now sets `BankCoins = data.coins` and
   `Coins = RunCoins or data.coins` (2 lines); PurchaseService's two addCoins calls pass `toBank = true`.
+
+## Owner test access (Nov 29)
+Ronaldo: "give me access to weapons and classes, max everything for testing". The owner account (72856054) was on
+DataService's `starterTestAccounts` list, which loads a separate fresh "starter" save and switches off the founder
+unlocks. It's off the list again (Multiplified, 197962050, stays on it), so the owner loads their real save and gets,
+on every join: every gun (FounderUnlocks), every class item at its max level (DataService MAX_CLASS_USER_ID) and
+level 1000 (PlayerProgression). Tested in Studio: 18 guns owned, all 8 class items at level 5, level 1000.
