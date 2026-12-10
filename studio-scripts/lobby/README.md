@@ -62,3 +62,10 @@ Names scripts rely on (DepartureBoard / CourtyardMap SignFace, PracticeTargets, 
 - Carlos's blocky counter icons are in `ServerStorage.ClaudeShopIconsRemoved` (OldParent attribute). The CLASSES &
   UPGRADES sign moved 1.15 studs down (it hung half inside the roof beam) and is 0.7 narrower to clear the lanterns
   (old values in ClaudeOldCFrame / ClaudeOldSize). LobbyShop no longer makes the plain class plates.
+
+## Courtyard tidy-up (Claude, Dec 10 2026)
+- The TRAIN 1 board in front of the platform (Carlos's old courtyard MAP board, a queue tracker since Nov 22) is gone:
+  `StationLobby.03_CoveredBoardingPlatform.CourtyardMap` moved to `ServerStorage.ClaudeRemovedLobbyBoards`
+  (attribute OldParent). The clock-arch board, the NEXT MAP board, the ticket office and the platform sign still track.
+- The signpost (LobbyProps) had been moved 8.8 studs east after it was built, behind the right-hand planter. It is back
+  at its built spot, x -2589.5, z 51: in the open just right of the walkway, about 10 studs in front of the spawn.

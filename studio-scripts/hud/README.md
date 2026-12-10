@@ -12,3 +12,8 @@ Ronaldo: "move the buttons on the left down, centre it, the brainrot counter is 
 menu loop now centres the 4 slots on the middle of the screen (desktop: `UDim2.new(0, 20, 0.5, -169 + (k - 1) * 86)`;
 lobby = Weapons, Classes, Index, Settings; match = Weapons, the health heart, Classes, Settings). Phones: the lobby
 column starts at 79, the match column at 130 (under the health panel). Studio only (the repo MatchHUD is an old copy).
+
+## BOARD THE TRAIN title fits (Claude, Dec 10 2026)
+The card's title box was 200 wide at a fixed size, so "BOARD THE TRAIN" ran past the button. MatchHUD now makes the
+title TextScaled with a UITextSizeConstraint at its normal size, and the box is 228 wide when there's no tick
+(186 next to the ON BOARD tick). Studio only (the repo MatchHUD is an old copy).
